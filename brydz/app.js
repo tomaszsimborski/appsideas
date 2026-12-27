@@ -70,7 +70,7 @@
   function nextDeal(again) {
     stop(); closeSheets();
     if (!again) { M.no++; if (M.no > 1) M.dealer = (M.dealer + 1) & 3; }
-    G = { hands: again ? G.hands : Rules.deal(), dealer: M.dealer, vul: vulFor(), calls: [], plays: [], contract: null, phase: 'bid', again: !!again };
+    G = { hands: again ? G.hands : Rules.deal(), dealer: M.dealer, vul: vulFor(), calls: [], plays: [], why: [], contract: null, phase: 'bid', again: !!again };
     if (again) G.vul = again.vul, G.dealer = again.dealer;
     ui = fresh(); save(); snd.deal(); drawAll(true);
     run(900);
@@ -106,7 +106,7 @@
     const t0 = Date.now(), partner = side(st.turn) === 0;
     ask('pick', { view: Play.view(G), level: partner && set.level === 'easy' ? 'normal' : set.level }).then(r => {
       if (my !== token || !r) return;
-      timer = setTimeout(() => { if (my === token) put(r.card); }, Math.max(0, (wait ?? 650 * pace) - (Date.now() - t0)));
+      timer = setTimeout(() => { if (my === token) put(r.card, r.why); }, Math.max(0, (wait ?? 650 * pace) - (Date.now() - t0)));
     });
   }
 
@@ -125,10 +125,11 @@
     run();
   }
 
-  function put(card) {
+  function put(card, why = null) {        // why: notatka bota, null przy moim ruchu
     const st = play(), seat = st.turn;
     if (!Rules.legalCards(st.hands[seat], st.trick).includes(card)) return;
     if (st.trick.length === 3) ui.holding = [...st.trick, { seat, card }];
+    if (G.why && G.why.length === G.plays.length) G.why.push(why);
     G.plays.push(card); ui.hint = null; ui.note = ''; snd.card();
     if (G.plays.length === 1 && G.contract.declarer !== ME) bubble(st.dummy, st.dummy === ME ? 'Gram za parę' : 'Wykładam karty', 1500);
     if (!ui.holding) { run(); return; }
@@ -147,6 +148,7 @@
     while (true) {
       const st = play(); if (st.over) { ui.holding = null; endPlay(st); return; }
       const leg = Rules.legalCards(st.hands[st.turn], st.trick);
+      if (G.why && G.why.length === G.plays.length) G.why.push({ k: 'claim' });
       G.plays.push(st.trick.length ? leg.reduce((a, b) => rank(b) < rank(a) ? b : a) : leg.reduce((a, b) => rank(b) > rank(a) ? b : a));
     }
   }
@@ -191,11 +193,11 @@
       const ph = G.phase; G.phase = 'play';
       while (k > 0 && !human(seats[k - 1])) k--;
       G.phase = ph;
-      if (k > 0) { G.plays.length = k - 1; G.phase = 'play'; delete G.result; draw(); run(); return; }
+      if (k > 0) { G.plays.length = k - 1; if (G.why) G.why.length = Math.min(G.why.length, k - 1); G.phase = 'play'; delete G.result; draw(); run(); return; }
     }
     let n = G.calls.length;
     while (n > 0 && ((G.dealer + n - 1) & 3) !== ME) n--;
-    if (n > 0) { G.calls.length = n - 1; G.plays = []; G.contract = null; G.phase = 'bid'; delete G.result; }
+    if (n > 0) { G.calls.length = n - 1; G.plays = []; G.why = []; G.contract = null; G.phase = 'bid'; delete G.result; }
     draw(); run();
   }
 
@@ -474,7 +476,7 @@
       ${c ? `<p class="muted">Rozgrywa ${nm(c.declarer)}, ${r.tricks} lew. <span id="dd1">W otwarte karty: liczę…</span></p><table>${r.lines.filter(l => l[1]).map(l => `<tr><td>${l[0]}</td><td class="n">${l[2] ? 'oni' : 'my'} ${l[1]}</td></tr>`).join('')}</table>` : ''}
       ${G.again ? '<p class="muted">To była powtórka, więc nie trafia do zapisu.</p>' : `<h3>Zapis</h3>${scoreTable()}`}
       ${M.done && !G.again ? `<h3>${finalText()}</h3>` : ''}
-      ${btns(M.done ? ['new', 'Nowa gra', 1] : ['next', 'Następne rozdanie', 1], ['review', 'Karty i licytacja'], ['again', 'Zagraj to jeszcze raz'])}`);
+      ${btns(M.done ? ['new', 'Nowa gra', 1] : ['next', 'Następne rozdanie', 1], ['talk', 'Zapytaj graczy'], ['review', 'Karty i licytacja'], ['again', 'Zagraj to jeszcze raz'])}`);
     if (c) ask('tricks', { hands: G.hands, contract: c }).then(t => { const e = $('#dd1'); if (e) e.textContent = t == null ? '' : `W otwarte karty, przy bezbłędnej grze obu stron: ${t}.`; });
   }
   function finalText() {
@@ -494,6 +496,56 @@
       if (ui.dd) show(ui.dd); else ask('table', { hands: G.hands }).then(show);
     }
   }
+  // ---------- Rozmowa po rozdaniu ----------
+  const HELLO = ['Śmiało, pytaj. Karty już leżą na stole.', 'No dobrze, zdradzę, co mi chodzi po głowie.', '', 'Proszę bardzo, nie mam nic do ukrycia.'];
+  let talk = null;
+  // czyje to było zagranie: moje albo tego gracza
+  function byWhom() {
+    const old = !G.why || G.why.length !== G.plays.length;
+    return G.plays.map((_, i) => { const t = Play.replay(G.hands, G.contract, G.plays.slice(0, i)).turn; return !old && G.why[i] === null || old && human(t) ? ME : Talk.actorSeat(G, t); });
+  }
+  function showTalk() {
+    if (!talk || talk.G !== G) { const by = G.contract ? byWhom() : []; talk = { G, who: G.contract && by.includes(G.contract.declarer) && G.contract.declarer !== ME ? G.contract.declarer : by.includes(3) || !by.length ? 3 : 0, logs: {}, by, pick: null, wait: 0 }; }
+    openSheet('<div id="talk"></div>'); sheet.firstChild.classList.add('chat'); drawTalk();
+  }
+  function drawTalk() {
+    const box = $('#talk'); if (!box) return; Talk.setLabel(Art.label);
+    const T = talk, w = T.who, log = T.logs[w] || (T.logs[w] = [{ t: HELLO[w] + ' Wybierz odzywkę albo kartę poniżej.' }]);
+    const mv = (k, i, html, name) => `<button class="mv${T.pick && T.pick.k === k && T.pick.i === i ? ' sel' : ''}" data-mv="${k}${i}" aria-label="${name}">${html}</button>`;
+    const calls = G.calls.map((c, i) => ((G.dealer + i) & 3) === w ? mv('c', i, rich(callTxt(c).replace('kontra', '×')), spoken(c)) : '').join('');
+    const plays = G.plays.map((c, i) => T.by[i] === w ? mv('p', i, `<small>${(i >> 2) + 1}.</small> ${Art.ic(suit(c))}${Art.label(rank(c))}`, `Lewa ${(i >> 2) + 1}, ${Art.label(rank(c))} ${Art.NAMES[suit(c)]}`) : '').join('');
+    const ask = T.pick ? (T.pick.k === 'c' ? [['alt', 'Czemu nie inaczej?'], ['know', 'Co wtedy wiesz o innych?']] : [['alt', 'Jakie były inne pomysły?'], ['know', 'Co wtedy wiesz o innych?'], ['ok', 'Czy to dobry ruch?']])
+      : G.plays.length ? [['mine', 'Które moje zagrania kosztowały lewy?'], ...(plays ? [['his', 'A co można poprawić u Ciebie?']] : [])] : [];
+    box.innerHTML = `<div class="ppl">${[3, 0, 1].map(s => `<button data-who="${s}" class="${s === w ? 'sel' : ''}"><span class="pic"><svg viewBox="0 0 100 100">${Art.port[s]}</svg></span>${nm(s)}</button>`).join('')}</div>
+      <div class="msgs" aria-live="polite">${log.map(m => `<div class="${m.me ? 'q' : 'a'}">${rich(m.t).replace(/\n/g, '<br>')}</div>`).join('')}${T.wait ? '<div class="a">Chwila, patrzę na karty…</div>' : ''}</div>
+      <div class="asks">${ask.map(([a, t]) => `<button data-ask="${a}" ${T.wait ? 'disabled' : ''}>${t}</button>`).join('')}</div>
+      <div class="mvs">${calls ? `<div><b>Licytacja</b>${calls}</div>` : ''}${plays ? `<div><b>Karty</b>${plays}</div>` : G.contract ? `<div class="muted">${G.contract.declarer === (w ^ 2) || w === 0 && T.by.length ? 'Tutaj kart nie zagrywa: to dziadek albo ręka, którą grasz Ty.' : ''}</div>` : ''}</div>
+      <div class="btns">${T.pick && G.plays.length ? '<button class="btn" data-all="1">Całe rozdanie</button>' : ''}<button class="btn main" data-a="res">Wróć do wyniku</button></div>`;
+    const m = box.querySelector('.msgs'); const q = [...m.querySelectorAll('.q')].pop(); m.scrollTop = q ? Math.min(m.scrollHeight, q.offsetTop - m.offsetTop - 8) : 0;
+  }
+  function tellTalk(q, a) { const l = talk.logs[talk.who]; l.push({ me: 1, t: q }); if (a) l.push({ t: a }); drawTalk(); }
+  async function judgeTalk(q, idx, say) {
+    const T = talk, l = T.logs[T.who]; l.push({ me: 1, t: q }); T.wait++; drawTalk();
+    const r = await ask('judge', { game: { hands: G.hands, contract: G.contract, plays: G.plays }, idx });
+    T.wait--; l.push({ t: say(r) }); if (talk === T) drawTalk();
+  }
+  sheet.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b || !$('#talk') || !talk) return; const d = b.dataset, T = talk;
+    if (d.who) { T.who = +d.who; T.pick = null; drawTalk(); }
+    if (d.all) { T.pick = null; drawTalk(); }
+    if (d.mv) {
+      const k = d.mv[0], i = +d.mv.slice(1), scroll = $('#talk .mvs').scrollTop; T.pick = { k, i };
+      tellTalk(k === 'c' ? `Dlaczego ${callTxt(G.calls[i])}?` : `Lewa ${(i >> 2) + 1}: dlaczego ${Talk.card(G.plays[i])}?`, k === 'c' ? Talk.whyCall(G, i) : Talk.whyCard(G, i)); $('#talk .mvs').scrollTop = scroll;
+    }
+    if (d.ask) {
+      const p = T.pick, c = p && p.k === 'c', all = who => T.by.map((x, i) => x === who ? i : -1).filter(i => i >= 0);
+      if (d.ask === 'alt') tellTalk(b.textContent, c ? Talk.altCall(G, p.i) : Talk.altCard(G, p.i));
+      if (d.ask === 'know') tellTalk(b.textContent, Talk.know(G, p.i, c, set.names, ME));
+      if (d.ask === 'ok') judgeTalk(b.textContent, [p.i], r => Talk.verdict(r && r[0]));
+      if (d.ask === 'mine') judgeTalk(b.textContent, all(ME), r => Talk.review(G, r, true));
+      if (d.ask === 'his') judgeTalk(b.textContent, all(T.who), r => Talk.review(G, r, false));
+    }
+  });
   function showScore() { if (M) openSheet(`<h2>Zapis</h2><p class="muted">${MODES[M.mode]}</p>${scoreTable()}<p class="muted">Rozdań ogółem: ${stats.deals}. Rozgrywane przez naszą parę: ${stats.declared}, z tego wygranych: ${stats.made}.</p>${btns(['close', 'Wróć do stołu', 1], G.calls.length ? ['review', 'Licytacja z opisem'] : null)}`); }
   function showHelp() { openSheet($('#help').innerHTML.replace(/[♣♦♥♠]/g, g => Art.ic('♣♦♥♠'.indexOf(g))) + btns(['back', 'Zamknij', 1])); }
   function showSettings() {
@@ -538,7 +590,7 @@
     if (a === 'next') nextDeal();
     if (a === 'new') { sheet.classList.remove('open'); showMenu(); }
     if (a === 'again') { const g = G; nextDeal({ vul: g.vul, dealer: g.dealer }); }
-    if (a === 'review') showReview(); if (a === 'res') showResult(); if (a === 'help') showHelp(); if (a === 'settings') showSettings();
+    if (a === 'talk') showTalk(); if (a === 'review') showReview(); if (a === 'res') showResult(); if (a === 'help') showHelp(); if (a === 'settings') showSettings();
     if (a === 'close' || a === 'back') sheet.classList.remove('open');
   }
   sheet.addEventListener('click', act); menu.addEventListener('click', act);

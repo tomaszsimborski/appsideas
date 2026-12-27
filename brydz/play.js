@@ -70,30 +70,31 @@
   // Pierwszy wist według zwyczajów: sekwens, czwarta najlepsza, singel do koloru.
   function openingLead(hand, v, info) {
     const tr = v.contract.strain, me = v.seat, pa = me ^ 2, by = [0, 1, 2, 3].map(s => hand.filter(c => suit(c) === s).sort((a, b) => b - a));
-    const nt = tr === 4; let best = null;
+    const nt = tr === 4, all = [];
     by.forEach((cs, s) => {
       if (!cs.length) return;
       const r = cs.map(rank), n = cs.length, paLen = info[pa].l[s][0], opp = Math.max(info[(me + 1) & 3].l[s][0], info[(me + 3) & 3].l[s][0]);
-      let v = 0, card = cs[n - 1];
+      let v = 0, card = cs[n - 1], why = 'low';
       const seq = n > 1 && r[0] >= 8 && r[0] - r[1] === 1, seq3 = seq && n > 2 && r[1] - r[2] <= 2;
       if (nt) {
         v = n * 2 + r.reduce((a, x) => a + Math.max(0, x - 8), 0) * .5 - Math.max(0, opp - 3) * 2.5 + (paLen >= 5 ? 8 : paLen >= 4 ? 3 : 0);
-        if (seq3) { v += 3; card = cs[0]; } else if (n >= 4) card = cs[3]; else if (n === 2 || n === 3 && r[0] < 8) card = cs[0];
-        else card = cs[n - 1];
-      } else if (s === tr) { v = 1.5 - (r[0] >= 9 ? 4 : 0); card = cs[n - 1]; }
+        if (seq3) { v += 3; card = cs[0]; why = 'seq'; } else if (n >= 4) { card = cs[3]; why = 'fourth'; } else if (n === 2 || n === 3 && r[0] < 8) { card = cs[0]; why = n === 2 ? 'dbl' : 'small'; }
+        else { card = cs[n - 1]; if (n === 1) why = 'small'; }
+      } else if (s === tr) { v = 1.5 - (r[0] >= 9 ? 4 : 0); card = cs[n - 1]; why = 'trump'; }
       else {
         const trumps = by[tr].length;
-        if (n === 1) { v = trumps && trumps < 5 ? 6.5 : 2; if (r[0] >= 10) v -= 3; }
-        else if (r[0] === 12 && r[1] === 11) { v = 8; card = cs[0]; }
-        else if (seq) { v = 5 + (r[0] - 8) * .5 + (seq3 ? 1 : 0); card = cs[0]; if (r[0] === 12) v = 1; }
-        else if (r[0] === 12) { v = -1; card = cs[0]; }
-        else if (n === 2) { v = r[0] >= 9 ? 0 : 3; card = cs[0]; }
-        else { v = r[0] >= 9 ? 2 : 3; card = n >= 4 ? cs[3] : cs[r[0] >= 8 ? n - 1 : 0]; }
+        if (n === 1) { why = trumps ? 'single' : 'small'; v = trumps && trumps < 5 ? 6.5 : 2; if (r[0] >= 10) v -= 3; }
+        else if (r[0] === 12 && r[1] === 11) { v = 8; card = cs[0]; why = 'ak'; }
+        else if (seq) { v = 5 + (r[0] - 8) * .5 + (seq3 ? 1 : 0); card = cs[0]; why = 'seq'; if (r[0] === 12) v = 1; }
+        else if (r[0] === 12) { v = -1; card = cs[0]; why = 'ace'; }
+        else if (n === 2) { v = r[0] >= 9 ? 0 : 3; card = cs[0]; why = 'dbl'; }
+        else { v = r[0] >= 9 ? 2 : 3; card = n >= 4 ? cs[3] : cs[r[0] >= 8 ? n - 1 : 0]; why = r[0] >= 9 ? 'low' : 'small'; }
         v += (paLen >= 5 ? 4.5 : paLen >= 4 ? 2 : 0) - Math.max(0, opp - 3) * 1.5;
       }
-      if (!best || v > best.v) best = { v, card };
+      all.push({ v, c: card, why, pa: paLen >= 4 });
     });
-    return best.card;
+    all.sort((a, b) => b.v - a.v);
+    return { card: all[0].c, why: { k: 'lead', why: all[0].why, pa: all[0].pa, alt: all.slice(1, 3).map(a => ({ c: a.c, why: a.why })) } };
   }
 
   // Prosta zasada, gdy zabrakło czasu na liczenie.
@@ -108,34 +109,35 @@
   }
 
   const LEVELS = { easy: { ms: 250, max: 1 }, normal: { ms: 800, max: 14 }, hard: { ms: 2200, max: 45 } };
-  /** Karta dla gracza na ruchu. Zwraca {card, odds}. */
+  /** Karta dla gracza na ruchu. Zwraca {card, why}; why to notatka do rozmowy po rozdaniu. */
   function pick(v, lvl = 'normal') {
     const L = LEVELS[lvl] || LEVELS.normal, con = v.contract, tr = con.strain;
     const dummyHands = v.open.map(h => h || []), st = replay(dummyHands, con, v.plays);
     const mine = st.hands[v.seat], legal = R.legalCards(mine, st.trick);
-    if (legal.length === 1) return { card: legal[0] };
+    if (legal.length === 1) return { card: legal[0], why: { k: 'only' } };
     const info = B.analyse(v.dealer, v.calls).info;
-    if (!v.plays.length) return { card: openingLead(mine, v, info) };
+    if (!v.plays.length) return openingLead(mine, v, info);
     const sample = makeSampler(v, st, info), t0 = Date.now();
     const us = side(v.seat), decl = side(con.declarer) === us;
     const goal = decl ? 6 + con.level : 8 - con.level;       // ile lew chce wziąć nasza strona
     const left = Math.max(...st.hands.map(h => h.length), 0), have = st.won[us];
     const total = mine.length;
-    const acc = new Map(legal.map(c => [c, 0])); let n = 0, guess;
+    const acc = new Map(legal.map(c => [c, 0])), wins = new Map(acc); let n = 0, guess;
     while (n < L.max && (Date.now() - t0 < L.ms)) {
       const h = sample(); if (!h) break;
       const res = D.solve(D.masks(h), tr, st.leader, st.trick.map(p => p.card), { guess, deadline: t0 + (n ? L.ms * 1.3 : L.ms * 3) });
       if (!res) break;
       n++;
-      for (const { card, ns } of res) { const t = us ? total - ns : ns; guess = ns; acc.set(card, acc.get(card) + t + (have + t >= goal ? 6 : 0)); }
+      for (const { card, ns } of res) { const t = us ? total - ns : ns; guess = ns; const ok = have + t >= goal; acc.set(card, acc.get(card) + t + (ok ? 6 : 0)); if (ok) wins.set(card, wins.get(card) + 1); }
     }
-    if (!n) return { card: simple(legal, st, tr) };
+    if (!n) return { card: simple(legal, st, tr), why: { k: 'simple' } };
     // przy równych szansach decyduje zwyczaj: do lewy najniższa, na wist najwyższa z sekwensu
     const lead = !st.trick.length;
     const pref = c => { const r = rank(c), seq = lead && r >= 8 && mine.includes(c - 1); return lead ? (seq ? r * .004 : -r * .002) : -r * .003 - (suit(c) === tr && suit(st.trick[0].card) !== tr ? .02 : 0); };
     let best = null;
     for (const c of legal) { const u = acc.get(c) / n + pref(c); if (!best || u > best.u) best = { card: c, u }; }
-    return { card: best.card, samples: n };
+    const opts = legal.map(c => ({ c, avg: Math.round((acc.get(c) - 6 * wins.get(c)) / n * 100) / 100, ok: wins.get(c), u: acc.get(c) })).sort((a, b) => b.u - a.u).map(({ u, ...o }) => o);
+    return { card: best.card, samples: n, why: { k: 'calc', n, left: total, decl, opts } };
   }
   /** Czy strona wychodzącego bierze wszystkie pozostałe lewy bez względu na zagrania? */
   function sureRest(st, tr) {
@@ -145,7 +147,19 @@
     if (tr < 4 && opp.some(h => h.some(c => suit(c) === tr)) && !me.every(c => suit(c) === tr)) return -1;
     return me.every(c => out.every(h => h.every(o => suit(o) !== suit(c) || o < c))) ? side(l) : -1;
   }
-  const api = { replay, view, pick, sureRest, LEVELS };
+  /** Ile lew kosztowały zagrania o podanych numerach, licząc w otwarte karty. */
+  function judge(g, idx, ms = 25000) {
+    const end = Date.now() + ms, out = [];
+    for (const i of idx) {
+      const st = replay(g.hands, g.contract, g.plays.slice(0, i)), us = side(st.turn);
+      const res = D.solve(D.masks(st.hands), g.contract.strain, st.leader, st.trick.map(p => p.card), { deadline: end });
+      if (!res) return null;
+      const val = o => us ? -o.ns : o.ns, top = Math.max(...res.map(val)), mine = val(res.find(o => o.card === g.plays[i]));
+      out.push({ i, loss: top - mine, best: res.filter(o => val(o) === top).map(o => o.card).sort((a, b) => rank(a) - rank(b)) });
+    }
+    return out;
+  }
+  const api = { judge, replay, view, pick, sureRest, LEVELS };
   if (node) module.exports = api;
   root.Play = api;
 })(typeof self !== 'undefined' ? self : globalThis);

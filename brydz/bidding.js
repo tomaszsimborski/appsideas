@@ -340,7 +340,7 @@
         o.push(rule(DBL, 'Karna, 15+ PC', { h: [15, 40] }));
         for (const s of [S, H, D, C]) o.push(rule(bid(2, s), '10–14 PC, dobry kolor ' + SYM[s], { h: [10, 14], l: { [s]: min(5) }, t: e => e.good(s) && (e.len[s] >= 6 || !e.bal) }));
       }
-      o.push(rule(PASS, 'Bez wejścia')); return o;
+      o.push(rule(PASS, 'Brak dobrego długiego koloru i układu do kontry')); return o;
     }
     const others = [S, H, D, C].filter(s => s !== os), len3 = e => others.every(s => e.len[s] >= 3 || !major(s) && e.len[s] >= 2 && !major(os));
     const real = !(last === bid(1, C)); // 1 trefl może być na dwóch kartach
@@ -359,7 +359,7 @@
       if (lv === 1 && !re) { const j = c + 5; if (level(j) <= 3) o.push(rule(j, 'Blok, 5–10 PC i ' + (level(j) + 4) + ' kart ' + SYM[s], { h: [5, 10], l: { [s]: min(level(j) + 4) }, t: e => e.good(s) })); }
     }
     if (last < bid(4, H)) o.push(rule(DBL, 'Wywoławcza: od ' + (12 - re + (lv > 1 ? 1 : 0)) + ' PC, krótko w ' + SYM[os], { h: [12 - re + (lv > 1 ? 1 : 0), 40], l: real ? { [os]: [0, 2] } : {}, t: e => len3(e), tag: 'ADV', f: 1, x: 1 }));
-    o.push(rule(PASS, 'Bez wejścia', { h: [0, 17] }));
+    o.push(rule(PASS, 'Brak dobrego długiego koloru i układu do kontry', { h: [0, 17] }));
     return o;
   }
   // odpowiedź na kontrę wywoławczą partnera
@@ -625,7 +625,7 @@
     const r = rules.find(r => matches(r, e)) || rule(PASS, 'Bez dodatków');
     return { call: r.call, text: r.text };
   }
-  const api = { evaluate, analyse, push, choose, interpret, rulesFor, SYM };
+  const api = { evaluate, matches, analyse, push, choose, interpret, rulesFor, SYM };
   if (typeof module !== 'undefined') module.exports = api;
   root.Bidding = api;
 })(typeof self !== 'undefined' ? self : globalThis);
