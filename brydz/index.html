@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Brydż przy stole</title>
+<meta name="claude:search" content="Brydż dla jednej osoby na telefon i tablet. Gracz licytuje z pudełka z odzywkami i rozgrywa rozdania z trójką graczy sterowanych przez aplikację, przy zielonym stole z kartami, zapisem i portretami. Ma podpowiedzi, objaśnienia odzywek, czterorozdaniówkę, robra i grę bez końca. Gra karciana, bridge, contract bridge, Wspólny Język.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#3a1f1c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Brydż">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header>
+    <button id="bMenu">Menu</button>
+    <div id="status"></div>
+    <button id="bUndo" aria-label="Cofnij ruch">Cofnij</button>
+    <button id="bScore">Zapis</button>
+  </header>
+  <main id="table"></main>
+</div>
+<div class="sheet lt" id="menu"></div>
+<div class="sheet lt" id="sheet"></div>
+<template id="help">
+  <h2>Jak grać w brydża</h2>
+  <p>Grasz w parze z osobą naprzeciwko, przeciwko parze z lewej i prawej. Każdy dostaje 13 kart. Najpierw jest licytacja, potem rozgrywka 13 lew.</p>
+  <h3>Licytacja</h3>
+  <p>Odzywka to szczebel od 1 do 7 i miano. „2♥” znaczy: weźmiemy 6 + 2, czyli 8 lew, a kiery będą atutem. BA to gra bez atutów. Każda odzywka musi być wyższa od poprzedniej, a miana rosną tak: ♣, ♦, ♥, ♠, BA.</p>
+  <p>Zamiast licytować możesz spasować, skontrować odzywkę przeciwników albo zrekontrować ich kontrę. Trzy pasy z rzędu kończą licytację i ostatnia odzywka zostaje kontraktem. Rozgrywa ten z wygrywającej pary, kto pierwszy zgłosił to miano.</p>
+  <h3>Rozgrywka</h3>
+  <p>Pierwszą kartę kładzie gracz po lewej ręce rozgrywającego. Potem partner rozgrywającego wykłada karty na stół i zostaje dziadkiem, a rozgrywający gra z obu rąk.</p>
+  <p>Trzeba dokładać do koloru. Kto nie ma karty w kolorze wyjścia, może przebić atutem albo zrzucić cokolwiek. Lewę bierze najwyższy atut, a jeśli go nie ma, najwyższa karta w kolorze wyjścia. Kto wziął lewę, wychodzi do następnej.</p>
+  <h3>Punkty na ręce (PC)</h3>
+  <p>As 4, król 3, dama 2, walet 1. Do dogranej w 3BA, 4♥ lub 4♠ para potrzebuje zwykle około 25 PC, do 5♣ i 5♦ około 28, a do szlemika około 33.</p>
+  <h3>Nasz system</h3>
+  <p>Przy stole gra się uproszczonym Wspólnym Językiem, czyli polskim treflem. Znaczenie każdej odzywki zobaczysz po dotknięciu jej w pudełku albo na kartce z licytacją.</p>
+  <table class="sys">
+    <tr><td>1♣</td><td>12–14 PC w składzie zrównoważonym, albo 15–17 PC z treflami, albo dowolne 18+ PC. Forsuje.</td></tr>
+    <tr><td>1♦</td><td>11–17 PC, co najmniej 4 kara.</td></tr>
+    <tr><td>1♥ 1♠</td><td>11–17 PC, co najmniej 5 kart w kolorze.</td></tr>
+    <tr><td>1BA</td><td>15–17 PC, skład zrównoważony. Potem 2♣ to Stayman, a 2♦ i 2♥ to teksasy na kiery i piki.</td></tr>
+    <tr><td>2♣</td><td>11–14 PC, 6 trefli albo 5 trefli i starsza czwórka.</td></tr>
+    <tr><td>2♦ 2♥ 2♠</td><td>Słabe dwa: 6–10 PC i 6 kart w kolorze.</td></tr>
+    <tr><td>2BA</td><td>6–10 PC, po 5 kart w obu młodszych kolorach.</td></tr>
+    <tr><td>3 w kolor</td><td>Blok: 5–10 PC i 7 kart w kolorze.</td></tr>
+    <tr><td>1♣ – 1♦</td><td>Słaba odpowiedź: 0–6 PC, albo 7–8 PC bez starszej czwórki.</td></tr>
+    <tr><td>1♥ – 2BA</td><td>13+ PC z fitem, forsuje do dogranej. Tak samo po 1♠.</td></tr>
+    <tr><td>4BA</td><td>Blackwood. 5♣: 0 lub 3 wartości, 5♦: 1 lub 4, 5♥: 2 bez damy atu, 5♠: 2 z damą atu.</td></tr>
+    <tr><td>Kontra</td><td>Na niskim szczeblu zwykle wywoławcza: „mam otwarcie i krótko w ich kolorze, wybierz swój”.</td></tr>
+  </table>
+  <p class="muted">Pełny Wspólny Język ma też multi 2♦ i dwukolorowe 2♥ i 2♠. Tu są zastąpione naturalnymi słabymi dwójkami, żeby łatwiej było zacząć.</p>
+  <h3>Zapis</h3>
+  <table>
+    <tr><td>Lewa ponad sześć</td><td class="n">♣ ♦ 20, ♥ ♠ 30, pierwsza w BA 40</td></tr>
+    <tr><td>Końcówka (100+ za lewy)</td><td class="n">300, po partii 500</td></tr>
+    <tr><td>Częściówka</td><td class="n">50</td></tr>
+    <tr><td>Szlemik</td><td class="n">500, po partii 750</td></tr>
+    <tr><td>Szlem</td><td class="n">1000, po partii 1500</td></tr>
+    <tr><td>Wpadka, każda lewa</td><td class="n">50, po partii 100</td></tr>
+    <tr><td>Wpadka z kontrą</td><td class="n">100, 300, 500, 800…</td></tr>
+    <tr><td>Z kontrą po partii</td><td class="n">200, 500, 800, 1100…</td></tr>
+  </table>
+  <p class="muted">Tak liczy się w czterorozdaniówce i w grze bez końca. W robrze punkty za zapowiedziane lewy idą pod kreskę. 100 pod kreską zamyka partię, a dwie partie kończą robra z premią 500 lub 700.</p>
+  <h3>Skąd te zasady</h3>
+  <p class="muted">Zapis pochodzi z <a href="https://www.pzbs.pl/sedziowie/mpb/2007/ang/law77.htm" target="_blank" rel="noopener">Prawa 77 na stronie PZBS</a>, a system opiera się na <a href="https://stara.pzbs.pl/ksiazki/inni_wydawcy/WJ05StrPol.pdf" target="_blank" rel="noopener">opisie WJ05</a> i <a href="https://en.wikipedia.org/wiki/Polish_Club" target="_blank" rel="noopener">Polish Club w Wikipedii</a>. Te linki wymagają internetu.</p>
+</template>
+<script src="version.js"></script>
+<script src="rules.js"></script>
+<script src="dds.js"></script>
+<script src="bidding.js"></script>
+<script src="play.js"></script>
+<script src="art.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
