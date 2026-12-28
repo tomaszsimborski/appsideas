@@ -45,7 +45,7 @@ const Tutor = { create(d) {
         if (S !== my) return; const w = Rules.trickWinner(P.trick, tr); P.won[side(w)]++; P.trick = []; P.from = w;
         if (!P.h[0].length) { P.over = true; const g = P.won[0] >= S.s.goal; S.ok = S.ok || g; S.bad = !g; S.fb = g ? S.s.good : `Masz ${P.won[0]} z ${S.s.goal}. ${S.s.bad}`; }
         else auto();
-        draw();
+        draw(); if (P.over) sheet.scrollTop = 0;
       }, 1100); return;
     }
     if (side(turn(P)) === 1) timer = setTimeout(() => {
@@ -95,8 +95,8 @@ const Tutor = { create(d) {
 
   function draw(fresh) {
     if (!les) return; const s = S.s, last = i === les.steps.length - 1;
-    if (fresh || !$('#tut')) { open('<div id="tut"></div>'); sheet.firstChild.classList.add('chat'); }
-    const box = $('#tut'); box.classList.toggle('wide', innerHeight <= 480);
+    if (fresh || !$('#tut')) { open('<div id="tut"></div>'); sheet.firstChild.classList.add('chat', 'tutor'); }
+    const box = $('#tut'); box.classList.toggle('wide', innerHeight <= 480 && innerWidth > 600);
     let opts = '';
     const b = (attr, t, k, right) => `<button ${attr} class="${S.wrong.includes(k) ? 'wrong' : ''}${S.ok && right ? ' right' : ''}" ${S.ok || S.wrong.includes(k) ? 'disabled' : ''}>${t}</button>`;
     if (s.k === 'quiz') opts = `<div class="opts">${s.o.map((o, k) => b(`data-q="${k}"`, tx(o.t), k, o.ok)).join('')}</div>`;
@@ -108,7 +108,7 @@ const Tutor = { create(d) {
       <div class="btns">${i ? '<button class="btn" data-tu="prev">Wstecz</button>' : ''}${s.k === 'play' ? '<button class="btn" data-tu="reset">Od nowa</button>' : ''}${s.k === 'deal' ? '<button class="btn main" data-tu="deal">Siadam do stołu</button><button class="btn" data-tu="next">Pomiń</button>' : `<button class="btn main" data-tu="next" ${S.ok ? '' : 'disabled'}>${last ? 'Zakończ lekcję' : 'Dalej'}</button>`}</div>`;
     const st = $('.stage'), html = stage(st.clientWidth - 20, st.clientHeight - 20); if (html) st.innerHTML = html; else st.innerHTML = `<div class="lay" style="width:260px;height:150px">${[51, 37, 23, 9].map((c, k) => cardEl(c, 20 + k * 48, 20, 74, { z: k + 1 })).join('')}</div>`;
   }
-  function answer(ok, key, fb) { S.bad = !ok; S.fb = fb; if (ok) { S.ok = true; S.pick = key; } else S.wrong.push(key); d.noise[ok ? 'bid' : 'pass'](); draw(); }
+  function answer(ok, key, fb) { S.bad = !ok; S.fb = fb; if (ok) { S.ok = true; S.pick = key; } else S.wrong.push(key); d.noise[ok ? 'bid' : 'pass'](); draw(); sheet.scrollTop = 0; }
   function explain(e) { const l = e.ranks.map((r, s) => ({ s, p: r.reduce((a, x) => a + Math.max(0, x - 8), 0) })).reverse(); return l.map(k => '♣♦♥♠'[k.s] + ' ' + k.p).join(', '); }
 
   sheet.addEventListener('click', e => {

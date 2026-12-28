@@ -291,9 +291,11 @@
   function draw(stack) {
     if (!G) return;
     document.body.classList.toggle('four', set.four); table.classList.toggle('quick', !set.slow);
-    const W = table.clientWidth, H = table.clientHeight, phone = W < 600 || H < 430, short = H < 430;
+    const W = table.clientWidth, H = table.clientHeight, phone = W < 600 || H < 430, short = H < 430 && W >= 560;
+    // tight: telefon w pionie, na którym zwykły układ licytacji się nie mieści; bare: brakuje miejsca nawet na partnera
+    const tight = phone && !short && H < 565, bare = tight && H < 425 || short && H < 330;
     const pad = 14, st = G.contract ? play() : null, bidding = G.phase === 'bid', done = G.phase === 'done';
-    const cw = short ? 58 : phone ? Math.min(62, (W - 28) / 6) : Math.max(74, Math.min(108, W / 9.2, H / 6.4)), ch = cw * 1.42;
+    const cw = short ? 58 : tight ? Math.min(52, (W - 28) / 6) : phone ? Math.min(62, (W - 28) / 6) : Math.max(74, Math.min(108, W / 9.2, H / 6.4)), ch = cw * 1.42;
     buildCards(phone);
     const hands = st ? st.hands : G.hands, dummy = st && G.plays.length ? st.dummy : -1;
     const partnerOpen = st && (dummy === 0 || side(G.contract.declarer) === 0 && human(0) && G.phase !== 'bid');
@@ -303,25 +305,29 @@
 
     // moja ręka
     const mine = rows(hands[ME], pad, W - 2 * pad, cw, phone && !short ? 40 : 30, phone && !short);
-    const rowH = ch * .6, sTop = H - pad - 4 - ch - (mine.n - 1) * rowH + (short ? 22 : 0);
+    const rowH = ch * .6; let sTop = H - pad - 4 - ch - (mine.n - 1) * rowH + (short ? 22 : tight ? 14 : 0);
+    if (bidding && phone) {                  // pudełko z odzywkami nigdy nie zasłania ręki, najwyżej dół kart chowa się za krawędzią
+      const head = bare ? 6 : short ? 42 : tight ? 52 : 100, need = head + (short ? 8 : 78) + (tight || short && H < 340 ? 182 : 214) + 14;
+      sTop = Math.min(Math.max(sTop, need), H - 48 - (mine.n - 1) * rowH);
+    }
     mine.list.forEach((k, i) => place(k.c, k.x, sTop + k.r * rowH, cw, 20 + i, true));
     const myTop = hands[ME].length ? sTop : H - pad - 60;
 
     // partner
-    const f = short ? 34 : phone ? 42 : 62, nY = pad; let nBottom;
+    const f = short || tight ? 34 : phone ? 42 : 62, nY = pad; let nBottom;
     if (open(0) && hands[0].length) {
-      const w = short ? 46 : phone ? Math.min(52, cw * .86) : cw * .84, h = w * 1.42;
+      const w = short || tight ? 46 : phone ? Math.min(52, cw * .86) : cw * .84, h = w * 1.42;
       const nx = short ? 190 : pad, nw = W - (short ? 380 : 2 * pad), r = rows(hands[0], nx, nw, w, phone && !short ? 36 : 24, phone && !short);
-      const y0 = short ? 8 : nY + f + 6;
+      const y0 = short ? 8 : bare ? 14 : nY + f + 6;
       r.list.forEach((k, i) => place(k.c, k.x, y0 + k.r * h * .6, w, 20 + i, true));
       nBottom = y0 + h + (r.n - 1) * h * .6;
     } else {
       const w = phone ? 24 : 40, step = phone ? 7 : 13, n = hands[0].length;
-      const y0 = short ? 8 : nY + f + 5; hands[0].forEach((c, i) => place(c, W / 2 - (w + step * (n - 1)) / 2 + i * step + (short ? 70 : 0), y0, w, 20 + i, false));
-      nBottom = y0 + (n ? w * 1.42 : 0);
+      const side0 = short || tight, y0 = side0 ? (bidding && bare ? -60 : 8) : nY + f + 5; hands[0].forEach((c, i) => place(c, W / 2 - (w + step * (n - 1)) / 2 + i * step + (side0 ? 70 : 0), y0, w, 20 + i, false));
+      nBottom = bidding && bare ? 4 : y0 + (n ? w * 1.42 : 0);
     }
     // boki
-    const boxH = 216, stackBid = bidding && phone && !short, midY = stackBid ? nBottom + 8 + Math.max(60, (myTop - nBottom - boxH - 24) / 2) : (nBottom + myTop) / 2, sideW = { 1: 0, 3: 0 };
+    const boxH = tight ? 184 : 216, stackBid = bidding && phone && !short, midY = stackBid ? nBottom + 8 + Math.max(60, (myTop - nBottom - boxH - 24) / 2) : (nBottom + myTop) / 2, sideW = { 1: 0, 3: 0 };
     for (const s of [1, 3]) {
       const n = hands[s].length, L = s === 3;
       if (open(s) && n) {
@@ -375,7 +381,7 @@
     // gracze
     const turn = done ? -1 : bidding ? Rules.auction(G.dealer, G.calls).turn : ui.holding ? -1 : st.turn;
     const sy = s => open(s) && hands[s].length ? sideW['y' + s] - (phone ? f + 40 : f + 44) : midY - f / 2 - 18;
-    const at = [[short ? W / 2 - 40 : W / 2, short && open(0) ? 6 : nY - 3], [W - pad - (phone ? 34 : 78), sy(1)], [0, 0], [pad + (phone ? 34 : 78), sy(3)]];
+    const at = [[short || tight && !open(0) ? W / 2 - 40 : W / 2, (short || tight) && !open(0) ? 9 : short ? 6 : nY - 3], [W - pad - (phone ? 34 : 78), sy(1)], [0, 0], [pad + (phone ? 34 : 78), sy(3)]];
     if (short && open(0)) at[0] = [130, 8];
     [0, 1, 3].forEach(s => {
       const w = who[s], v = G.vul[side(s)];
@@ -384,20 +390,20 @@
       const h = `<div class="face"><svg viewBox="0 0 100 100">${Art.port[s]}</svg></div><div><b>${nm(s)}</b>${role ? `<small class="${role === 'dziadek' ? '' : 'd'}">${role}</small>` : ''}</div>`;
       if (w.h !== h) { w.h = h; w.innerHTML = h; }
     });
-    who[2].style.display = 'none';
+    who[2].style.display = 'none'; who[0].style.display = bare && (bidding || !short && open(0)) ? 'none' : '';
     spots = [{ x: at[0][0] + (phone ? 100 : 150), y: at[0][1] + f / 2 }, { x: Math.min(at[1][0], W - 80) - (phone ? 20 : 0), y: at[1][1] + (phone ? f + 38 : -24) }, { x: W / 2, y: myTop - 24 }, { x: Math.max(at[3][0], 80) + (phone ? 20 : 0), y: at[3][1] + (phone ? f + 38 : -24) }];
     drawBubbles();
     tea.style.display = phone || W < 700 || open(0) ? 'none' : ''; tea.style.right = '26px'; tea.style.top = '20px';
 
-    drawBid(bidding, { W, H, nBottom, myTop, phone, short, pad, sideW });
+    drawBid(bidding, { W, H, nBottom, myTop, phone, short, tight, pad, sideW });
     drawSay(st, turnHuman, myTop - sayH, done);
     drawStatus(st);
   }
 
   function drawBid(on, g) {
     mid.style.display = on ? '' : 'none'; if (!on) return;
-    const x = Bidding.analyse(G.dealer, G.calls), my = x.me === ME, y0 = g.nBottom + 8, y1 = g.myTop - 8, room = y1 - y0, inner = g.W - 2 * g.pad - (g.short ? 130 : g.phone ? 0 : 280);
-    const row = g.short || inner > 820; mid.className = row ? 'row' : '';
+    const x = Bidding.analyse(G.dealer, G.calls), my = x.me === ME, y0 = g.nBottom + (g.phone ? 5 : 8), y1 = g.myTop - (g.phone ? 5 : 8), room = y1 - y0, inner = g.W - 2 * g.pad - (g.short ? 130 : g.phone ? 0 : 280);
+    const row = g.short || inner > 820; mid.className = (row ? 'row' : '') + (g.tight || g.short && g.H < 340 ? ' compact' : '');
     // na telefonie kartka i pudełko zajmują całą szerokość między partnerem a moją ręką
     const wide = g.phone && !g.short, w = wide ? g.W - 2 * g.pad - 6 : Math.min(inner, row ? 900 : 440);
     mid.style.left = (g.W - w) / 2 + 'px'; mid.style.width = w + 'px'; mid.style.top = y0 + 'px'; mid.style.height = room + 'px';
@@ -436,7 +442,7 @@
     else if (ui.lastSeen && st.tricks.length) h = '<span>Ostatnia lewa</span>';
     else if (mine) {
       const sure = Play.sureRest(st, G.contract.strain), pair = side(G.contract.declarer) === 0;
-      const c = M.lesson && G.plays.length ? coach(st) : '';
+      const c = M.lesson && G.plays.length && !(st.trick.length && table.clientHeight < 425) ? coach(st) : ''; // na najniższych ekranach rada zasłoniłaby lewę
       h = `<span>${c ? rich(c) + ' ' : ''}${c && pair ? '<b>' : ''}${pair ? (st.turn === ME ? (st.dummy === ME ? 'Grasz ze swojej ręki (dziadek)' : 'Grasz z ręki') : st.dummy === 0 ? 'Grasz ze stołu' : 'Grasz ręką partnera') : 'Twój ruch'}${c && pair ? '.</b>' : ''}</span>`;
       h += sure >= 0 && G.plays.length ? `<button data-a="claim">Reszta lew ${sure ? 'dla nich' : 'dla nas'}</button>` : '<button data-a="tip">Pomóż</button>';
     }
@@ -602,6 +608,7 @@
   }
   function endLesson() { if (!M || !M.lesson) return; stop(); M = stash && stash.M || null; G = stash && stash.G || null; stash = null; ui = fresh(); save(); }
 
+  const install = Install.create({ open: openSheet, set, save, refresh: () => { if (menu.classList.contains('open')) showMenu(); } });
   function showMenu() {
     stop(); endLesson(); if (ui.holding) ui.holding = null;
     const n = L.filter(l => tut.done[l.id]).length, can = M && G && !(M.done && G.result);
@@ -613,6 +620,7 @@
       <button class="btn" data-m="robber">Robber<small>Do dwóch wygranych partii, zapis pod kreską</small></button>
       <button class="btn" data-m="free">Bez końca<small>Rozdanie za rozdaniem, do treningu</small></button>
       <button class="btn learn" data-a="tutor">Samouczek<small>${n ? n < L.length ? `Brydż od podstaw, za Tobą ${n} z ${L.length} lekcji` : 'Wszystkie lekcje za Tobą. Możesz je powtórzyć' : `Brydż od podstaw, ${L.length} krótkich lekcji z ćwiczeniami`}</small></button></div>
+      ${install.needed() ? '<button class="btn inst" data-a="install">Dodaj grę do ekranu telefonu</button>' : ''}
       ${btns(['help', 'Zasady i system'], ['settings', 'Ustawienia'])}<div class="ver" id="ver"></div></div>`;
     menu.classList.add('open'); menu.scrollTop = 0; drawVer();
     if (pendingReload) location.reload();
@@ -624,6 +632,7 @@
     if (a === 'resume') { closeSheets(); ui = fresh(); drawAll(); if (G.phase === 'done') finishDeal(); else if (G.phase === 'play' && play().over) endPlay(); else run(); }
     if (a === 'next') nextDeal();
     if (a === 'tutor') tutor.list();
+    if (a === 'install') install.show();
     if (a === 'lesson') { endLesson(); showMenu(); tutor.afterDeal(); }
     if (a === 'new') { sheet.classList.remove('open'); showMenu(); }
     if (a === 'again') { const g = G; nextDeal({ vul: g.vul, dealer: g.dealer }); }
@@ -645,6 +654,6 @@
     }).catch(() => {});
     navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had) return; if (menu.classList.contains('open') && !sheet.classList.contains('open')) location.reload(); else pendingReload = true; });
   }
-  showMenu();
+  showMenu(); install.auto();
   self.__brydz = { tutor, get G() { return G; }, get M() { return M; }, set, call, put, ui: () => ui, draw, load: (m, g) => { stop(); M = m; G = g; ui = fresh(); closeSheets(); drawAll(); run(); } };
 }
