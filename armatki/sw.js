@@ -1,6 +1,6 @@
 // Cała gra trafia do pamięci urządzenia przy pierwszym otwarciu. Każde wydanie ma
 // własną pamięć, więc po aktualizacji nic starego nie zostaje. Budowane przez build.py.
-const NAME = 'armatki-6ebee8ba3b', FILES = ["./", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png", "fonts/fredoka-latin.woff2", "fonts/fredoka-latin-ext.woff2"];
+const NAME = 'armatki-dad0bf921e', FILES = ["./", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png", "fonts/fredoka-latin.woff2", "fonts/fredoka-latin-ext.woff2"];
 self.addEventListener('install', e => e.waitUntil(
   caches.open(NAME).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(

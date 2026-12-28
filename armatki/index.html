@@ -84,10 +84,11 @@ font-size:13px;line-height:1.1;position:relative;overflow:hidden}
 .arm button[aria-pressed=true]{background:var(--me);color:var(--ink);border-color:#fff}
 .arm button[disabled]{opacity:.4}
 .arm svg{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;position:relative}
-.arm span{position:relative}.arm svg:has(~em){margin-right:14px}
+.arm span{position:relative}.arm svg:has(~em:not(:empty)){margin-right:14px}
 .arm em{position:absolute;top:3px;right:7px;font-style:normal;font-weight:700;font-size:16px}
 .arm .sh::before{content:"";position:absolute;inset:0;background:var(--line);transform-origin:bottom;transform:scaleY(var(--en,1))}
 .arm .sh[aria-pressed=true]::before{background:#fff}
+.arm .cool{color:#ffffff8c}
 
 /* okno startowe / ustawienia */
 #sheet{position:fixed;inset:0;display:flex;padding:calc(12px + var(--st)) calc(16px + var(--sr)) calc(12px + var(--sb)) calc(16px + var(--sl));background:rgba(10,18,28,.45);overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y}
@@ -174,7 +175,9 @@ const ARMS={
  shield:{name:'Tarcza',ico:'<path d="M20 4 34 9v10q0 11-14 17Q6 30 6 19V9z"/>'},
  dirt:{name:'Grunt',r:62,s:1,ico:'<path d="M3 34q8 0 11-7 6-8 12 0 3 7 11 7zM15 13l4-5 7 1 2 6-5 4-7-1z"/>'}};
 const PILE=52,TOPMAX=340;            // ile ziemi dokłada grudka i jak wysoko można budować
-const DOME=62,SHIELD=3,REFILL=7;     // promień tarczy, sekundy trzymania, sekundy pełnego ładowania
+const DOME=62,SHIELD=3,REFILL=15;    // promień tarczy, najdłuższe trzymanie i czas odnowy w sekundach
+/* odnowa trwa zawsze tyle samo, bez względu na to, jak długo tarcza była trzymana */
+const lower=p=>{if(p.up){p.up=false;p.en=0}};
 const HEAL=2,KIT=26;                 // apteczka: ile leczy i jaki ma promień
 const FLOOR=12,SLOPE=1.25*DX;        // skała na dnie i najbardziej stromy stok, który się nie osypuje
 const AMIN=2,AMAX=88,speedOf=p=>190+5.7*p;
@@ -227,9 +230,9 @@ function setVal(p,k,v){
 
 /* bronie: stuknięcie wybiera, tarczę się trzyma */
 $('arms').innerHTML=['l','r'].map((s,i)=>`<div class="arm ${s}" role="group" aria-label="Broń: ${i?'prawy':'lewy'} gracz">${Object.entries(ARMS).map(([k,a])=>
-`<button id="${k}${i}" class="${k==='shield'?'sh':''}" aria-pressed="false" aria-label="${{small:'Małe rakiety, bez limitu',big:'Większe rakiety',shield:'Tarcza, przytrzymaj',dirt:'Grudka ziemi'}[k]}"><svg viewBox="0 0 40 40">${a.ico}</svg><span>${a.name}</span>${a.max?'<em></em>':''}</button>`).join('')}</div>`).join('');
-function guard(i,on){const p=G.pl[i];if(!p)return;if(!on){p.up=false;return}
-  if(G.on&&!G.over&&p.en>.2&&!p.up){drop(i);p.up=true;tone(300,620,.18,.14,'triangle')}}
+`<button id="${k}${i}" class="${k==='shield'?'sh':''}" aria-pressed="false" aria-label="${{small:'Małe rakiety, bez limitu',big:'Większe rakiety',shield:'Tarcza, przytrzymaj',dirt:'Grudka ziemi'}[k]}"><svg viewBox="0 0 40 40">${a.ico}</svg><span>${a.name}</span>${a.max||k==='shield'?'<em></em>':''}</button>`).join('')}</div>`).join('');
+function guard(i,on){const p=G.pl[i];if(!p)return;if(!on){lower(p);return}
+  if(G.on&&!G.over&&p.en>=1&&!p.up){drop(i);p.up=true;tone(300,620,.18,.14,'triangle')}}
 [0,1].forEach(i=>{
   for(const k of['small','big','dirt']){const b=$(k+i),pick=()=>{const p=G.pl[i];if(G.on&&(k!=='big'||p.big>0)){p.arm=k;tone(440,440,.05,.08,'triangle')}};
     b.addEventListener('pointerdown',e=>{e.preventDefault();pick()});b.addEventListener('click',e=>{if(e.detail===0)pick()})}
@@ -406,7 +409,7 @@ function step(dt){
     const g=Math.min(hAt(p.x),(hAt(p.x-14)+hAt(p.x+14))/2+3);
     if(p.y>g+.5){p.vy-=700*dt;p.y=Math.max(g,p.y+p.vy*dt)}else{p.y=Math.min(g,p.y+190*dt);p.vy=0}
     p.glow=Math.max(0,p.glow-dt*2.5);
-    if(p.up){p.en-=dt/SHIELD;if(p.en<=0){p.en=0;p.up=false}}else p.en=Math.min(1,p.en+dt/REFILL);
+    if(p.up){p.en-=dt/SHIELD;if(p.en<=0)lower(p)}else p.en=Math.min(1,p.en+dt/REFILL);
     p.tilt+=(clamp(Math.atan2(hAt(p.x+16)-hAt(p.x-16),32),-.5,.5)-p.tilt)*Math.min(1,dt*8);
     p.kick=Math.max(0,p.kick-dt*4);p.hurt=Math.max(0,p.hurt-dt*1.6);
     const was=p.load;p.load=Math.max(0,p.load-dt);
@@ -535,7 +538,7 @@ function panel(){
       put(k+'q'+i,q.toFixed(1),z=>tr.style.setProperty('--v',z));put(k+'t'+i,Math.round(v)+u,z=>{row.querySelector('output').textContent=z;tr.setAttribute('aria-valuenow',Math.round(v))});
       put(k+'o'+i,sw&&!(k==='a'?dir:pw),z=>row.classList.toggle('off',z))}
     for(const k in ARMS)put(k+'s'+i,k==='shield'?p.up:p.arm===k,v=>$(k+i).setAttribute('aria-pressed',v));
-    put('b'+i,p.big,v=>{$('big'+i).querySelector('em').textContent=v;$('big'+i).disabled=!v});put('e'+i,p.en.toFixed(2),v=>$('shield'+i).style.setProperty('--en',v));
+    put('b'+i,p.big,v=>{$('big'+i).querySelector('em').textContent=v;$('big'+i).disabled=!v});put('c'+i,p.up||p.en>=1?0:Math.ceil((1-p.en)*REFILL),v=>{$('shield'+i).querySelector('em').textContent=v||'';$('shield'+i).classList.toggle('cool',v>0)});put('e'+i,p.en.toFixed(2),v=>$('shield'+i).style.setProperty('--en',v));
     put('f'+i,p.up?'Tarcza':p.load>0?'Ładuję':dir?'Trzymaj':pw?'Puść!':'Strzał!',v=>$('f'+i).firstElementChild.textContent=v);
     put('l'+i,(p.load/LOAD).toFixed(2),v=>{$('f'+i).style.setProperty('--load',v);$('f'+i).classList.toggle('wait',v>0)});
   });
@@ -545,7 +548,7 @@ function hud(){G.pl.forEach((p,i)=>{$('n'+i).textContent=p.hp;$('h'+i).innerHTML
 /* ---------- okno: start, pauza, koniec ---------- */
 function marks(){document.querySelectorAll('[data-k]').forEach(b=>b.setAttribute('aria-pressed',String(S[b.dataset.k])===b.dataset.v));$('spd').hidden=S.aim!=='swing';$('jlt').hidden=S.aim==='swing';
   document.body.classList.toggle('solo',!!S.foe);$('who').hidden=!S.foe;if(!G.started)$('sub').textContent=S.foe?'Ty po lewej, bot po prawej. Strzelacie jednocześnie.':'Dwóch graczy, jeden ekran. Strzelacie jednocześnie.'}
-function open(t,s,go,neu){G.on=false;touch.fill(null);G.pl.forEach((p,i)=>{p.up=false;drop(i)});$('ttl').textContent=t;$('sub').textContent=s;$('go').textContent=go;$('neu').hidden=!neu;marks();$('sheet').hidden=false}
+function open(t,s,go,neu){G.on=false;touch.fill(null);G.pl.forEach((p,i)=>{lower(p);drop(i)});$('ttl').textContent=t;$('sub').textContent=s;$('go').textContent=go;$('neu').hidden=!neu;marks();$('sheet').hidden=false}
 function pause(){if(G.on&&!G.over)open('Pauza','Zmiana punktów życia albo przejście między graczem a botem zaczyna nowy mecz.','Wracam do gry',true)}
 function finish(){
   const a=G.pl[0].hp,b=G.pl[1].hp;if(a!==b)G.wins[a>b?0:1]++;
