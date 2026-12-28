@@ -12,8 +12,10 @@
   const saved = load();
   const set = { level: 'normal', names: ['Halina', 'Krysia', 'Ty', 'Zbyszek'], ranks: 'KDW', four: false, sound: true, voice: false, points: true, partner: 'me', slow: true, ...saved.set };
   const stats = { deals: 0, declared: 0, made: 0, ...saved.stats };
-  let M = saved.M || null, G = saved.G || null;
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ set, stats, M, G })); } catch { /* prywatne okno: gramy bez zapisu */ } };
+  let M = saved.M || null, G = saved.G || null, stash = saved.stash || null; // stash: zwykła gra odłożona na czas lekcji
+  if (M && M.lesson) { M = stash && stash.M || null; G = stash && stash.G || null; stash = null; }
+  const tut = { done: {}, at: {}, ...saved.tut };
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ set, stats, M, G, stash, tut })); } catch { /* prywatne okno: gramy bez zapisu */ } };
 
   // ---------- Dźwięk ----------
   let ac = null;
@@ -259,7 +261,7 @@
     }
   }
 
-  const sortSuits = () => { const t = G.contract && G.contract.strain < 4 ? G.contract.strain : -1; const o = [3, 2, 0, 1]; if (t >= 0) { const alt = { 3: [3, 2, 0, 1], 2: [2, 3, 1, 0], 1: [1, 3, 2, 0], 0: [0, 2, 3, 1] }; return alt[t]; } return o; };
+  const sortSuits = () => { const t = G && G.contract && G.contract.strain < 4 ? G.contract.strain : -1; const o = [3, 2, 0, 1]; if (t >= 0) { const alt = { 3: [3, 2, 0, 1], 2: [2, 3, 1, 0], 1: [1, 3, 2, 0], 0: [0, 2, 3, 1] }; return alt[t]; } return o; };
   const sorted = h => { const o = sortSuits(); return h.slice().sort((a, b) => o.indexOf(suit(a)) - o.indexOf(suit(b)) || b - a); };
   // układa odkrytą rękę w jednym albo dwóch rzędach
   function rows(h, x0, width, cw, minStep, twoOk) {
@@ -409,6 +411,7 @@
     let txt = '', okBtn = false;
     if (ui.look != null && G.calls[ui.look] !== undefined) { const s = (G.dealer + ui.look) & 3, m = x.mean[ui.look]; txt = `<b>${nm(s)}, ${rich(callTxt(G.calls[ui.look]))}:</b> ${rich(m.text)}`; }
     else if (my && ui.sel !== null) { const m = Bidding.interpret(x, ui.sel); txt = (ui.tip ? '<b>Podpowiedź.</b> ' : '') + rich(ui.selText || m.text) + (m.free ? '. Poza systemem.' : ''); okBtn = true; }
+    else if (my && M.lesson) { const c = Bidding.choose(G.hands[ME], x); txt = `Masz ${pc(G.hands[ME])} PC, skład ${shape(G.hands[ME])}. Proponuję <b class="prop lt">${rich(callTxt(c.call))}</b>: ${rich(c.text)}.`; }
     else txt = my ? 'Twoja kolej. ' + (set.points ? `Masz ${pc(G.hands[ME])} PC, skład ${shape(G.hands[ME])}.` : 'Dotknij odzywki, żeby zobaczyć, co znaczy.') : `Licytuje ${nm(x.me)}…`;
     let b = `<div class="mean"><span>${txt}</span>${okBtn ? '<button data-a="ok">Licytuję</button>' : ''}</div>`;
     const btn = c => `<button data-c="${c}" ${legal(c) ? '' : 'disabled'} class="${ui.sel === c ? 'sel' : ''}" aria-label="${spoken(c)}">${level(c)}${Art.ic(strain(c))}</button>`;
@@ -427,20 +430,40 @@
 
   function drawSay(st, mine, y, done) {
     say.style.display = st ? '' : 'none'; if (!st) return;
-    say.style.top = y + 'px'; let h = '';
+    say.style.bottom = table.clientHeight - y - 46 + 'px'; let h = '';
     if (done) h = G.result ? '<button data-a="res">Wynik</button>' : '';
     else if (ui.note) h = `<span>${rich(ui.note)}</span>`;
     else if (ui.lastSeen && st.tricks.length) h = '<span>Ostatnia lewa</span>';
     else if (mine) {
       const sure = Play.sureRest(st, G.contract.strain), pair = side(G.contract.declarer) === 0;
-      h = `<span>${pair ? (st.turn === ME ? (st.dummy === ME ? 'Grasz ze swojej ręki (dziadek)' : 'Grasz z ręki') : st.dummy === 0 ? 'Grasz ze stołu' : 'Grasz ręką partnera') : 'Twój ruch'}</span>`;
+      const c = M.lesson && G.plays.length ? coach(st) : '';
+      h = `<span>${c ? rich(c) + ' ' : ''}${c && pair ? '<b>' : ''}${pair ? (st.turn === ME ? (st.dummy === ME ? 'Grasz ze swojej ręki (dziadek)' : 'Grasz z ręki') : st.dummy === 0 ? 'Grasz ze stołu' : 'Grasz ręką partnera') : 'Twój ruch'}${c && pair ? '.</b>' : ''}</span>`;
       h += sure >= 0 && G.plays.length ? `<button data-a="claim">Reszta lew ${sure ? 'dla nich' : 'dla nas'}</button>` : '<button data-a="tip">Pomóż</button>';
     }
     say.innerHTML = h;
   }
+  // Rada trenera w rozdaniu z samouczka. Korzysta tylko z tego, co widać ze strony gracza.
+  function coach(st) {
+    const tr = G.contract.strain, mine = st.hands[st.turn], pair = side(G.contract.declarer) === 0, need = 6 + G.contract.level;
+    if (st.trick.length) {
+      const led = suit(st.trick[0].card), w = Rules.trickWinner(st.trick, tr);
+      if (!mine.some(c => suit(c) === led)) return tr < 4 && mine.some(c => suit(c) === tr) ? 'Tu brakuje koloru wyjścia, więc możesz przebić atutem albo coś zrzucić.' : 'Tu brakuje koloru wyjścia. Zrzuć coś niepotrzebnego.';
+      if (side(w) === 0) return 'Lewa jest na razie wasza, więc zwykle wystarczy dołożyć nisko.';
+      return st.trick.length === 3 ? 'Grasz jako ostatni gracz. Weź lewę najtaniej, jak się da, albo dołóż nisko.' : 'Zastanów się, z której ręki najtaniej wziąć tę lewę.';
+    }
+    if (!pair) return 'Wychodzisz. Dobry jest kolor, w który grał partner, albo szczyt sekwensu.';
+    const both = [...st.hands[0], ...st.hands[2]];
+    if (tr < 4) {
+      const n = 13 - both.filter(c => suit(c) === tr).length - G.plays.filter(c => suit(c) === tr).length;
+      return n ? `Przeciwnicy mają jeszcze ${n} ${n === 1 ? 'atut' : n < 5 ? 'atuty' : 'atutów'}. Zwykle warto ${n === 1 ? 'go' : 'je'} ściągnąć.` : 'Przeciwnicy nie mają już atutów. Bierz pewne lewy i wyrabiaj długi kolor.';
+    }
+    let sure = 0; const gone = new Set([...G.plays, ...both]);
+    for (let s = 0; s < 4; s++) { let k = 0; for (let r = 12; r >= 0 && gone.has(s * 13 + r); r--) if (both.includes(s * 13 + r)) k++; sure += Math.min(k, Math.max(...[0, 2].map(p => st.hands[p].filter(c => suit(c) === s).length))); }
+    return st.won[0] >= need ? 'Kontrakt już wygrany. Reszta to nadróbki.' : st.won[0] + sure >= need ? `Masz ${st.won[0]} z ${need} lew, a pewnych widać dość na resztę. Bierz je, ale pilnuj, z której ręki wychodzisz.` : `Masz ${st.won[0]} z ${need} lew. Pewnych jeszcze nie starczy, więc wyrabiaj najdłuższy wspólny kolor.`;
+  }
   function drawStatus(st) {
     const s = $('#status'), v = G.vul[0] && G.vul[1] ? 'obie po partii' : G.vul[0] ? 'my po partii' : G.vul[1] ? 'oni po partii' : 'przed partią';
-    if (!st) s.innerHTML = `<small>Rozdanie ${M.no}, ${v}</small>`;
+    if (!st) s.innerHTML = `<small>${M.lesson ? 'Rozdanie z trenerem' : `Rozdanie ${M.no}, ${v}`}</small>`;
     else { const c = G.contract, sd = side(c.declarer); s.innerHTML = `<b class="con lt">${conHTML(c)}</b> <small>${nm(c.declarer)}, ${sd ? 'mają' : 'mamy'} ${st.won[sd]} z ${6 + c.level}</small>`; }
     $('#bUndo').disabled = !!(G.result && !G.again); $('#bUndo').style.opacity = $('#bUndo').disabled ? .35 : 1;
   }
@@ -474,9 +497,9 @@
     const c = G.contract, r = G.result;
     openSheet(`<h2>${headline()}</h2><p>${comment()}</p>
       ${c ? `<p class="muted">Rozgrywa ${nm(c.declarer)}, ${r.tricks} lew. <span id="dd1">W otwarte karty: liczę…</span></p><table>${r.lines.filter(l => l[1]).map(l => `<tr><td>${l[0]}</td><td class="n">${l[2] ? 'oni' : 'my'} ${l[1]}</td></tr>`).join('')}</table>` : ''}
-      ${G.again ? '<p class="muted">To była powtórka, więc nie trafia do zapisu.</p>' : `<h3>Zapis</h3>${scoreTable()}`}
+      ${G.again ? `<p class="muted">${M.lesson ? 'To rozdanie z samouczka, poza zapisem.' : 'To była powtórka, więc nie trafia do zapisu.'}</p>` : `<h3>Zapis</h3>${scoreTable()}`}
       ${M.done && !G.again ? `<h3>${finalText()}</h3>` : ''}
-      ${btns(M.done ? ['new', 'Nowa gra', 1] : ['next', 'Następne rozdanie', 1], ['talk', 'Zapytaj graczy'], ['review', 'Karty i licytacja'], ['again', 'Zagraj to jeszcze raz'])}`);
+      ${btns(M.lesson ? ['lesson', 'Dalej w samouczku', 1] : M.done ? ['new', 'Nowa gra', 1] : ['next', 'Następne rozdanie', 1], ['talk', 'Zapytaj graczy'], ['review', 'Karty i licytacja'], ['again', 'Zagraj to jeszcze raz'])}`);
     if (c) ask('tricks', { hands: G.hands, contract: c }).then(t => { const e = $('#dd1'); if (e) e.textContent = t == null ? '' : `W otwarte karty, przy bezbłędnej grze obu stron: ${t}.`; });
   }
   function finalText() {
@@ -568,16 +591,28 @@
     save(); if (k === 'voice' && set.voice) voice('Trzy bez atu', 0); if (G) draw();
   });
 
+  // ---------- Samouczek ----------
+  const L = Lessons.LESSONS;
+  const tutor = Tutor.create({ sheet, open: openSheet, rows, rich, nm, tut, save, set, startDeal, back: showMenu, noise: snd });
+  function startDeal(id) {
+    stop(); stash = { M, G }; closeSheets();
+    M = { mode: 'free', lesson: id, no: 1, dealer: ME, score: [0, 0], log: [], rubber: Rules.newRubber(), done: false };
+    G = { hands: Lessons.DEALS[id].map(t => Lessons.hand(t).sort((a, b) => b - a)), dealer: ME, vul: [false, false], calls: [], plays: [], why: [], contract: null, phase: 'bid', again: true };
+    ui = fresh(); snd.deal(); drawAll(true); run(900);
+  }
+  function endLesson() { if (!M || !M.lesson) return; stop(); M = stash && stash.M || null; G = stash && stash.G || null; stash = null; ui = fresh(); save(); }
+
   function showMenu() {
-    stop(); if (ui.holding) ui.holding = null;
-    const can = M && G && !(M.done && G.result);
+    stop(); endLesson(); if (ui.holding) ui.holding = null;
+    const n = L.filter(l => tut.done[l.id]).length, can = M && G && !(M.done && G.result);
     Art.setRanks(set.ranks);
     const fan = [36, 24, 11, 49, 51].map((c, i) => `<div class="card" style="--w:100px;transform:rotate(${(i - 2) * 13}deg)">${Art.face(c, false)}</div>`).join('');
     menu.innerHTML = `<div class="paper"><div class="fan">${fan}</div><h1>Brydż przy stole</h1><p>Ty, ${nm(0)} naprzeciwko i dwoje rywali. Wszystko dzieje się na Twoim urządzeniu.</p>
       <div class="opt">${can ? `<button class="btn main" data-a="resume">Wróć do stołu<small>${MODES[M.mode]}, rozdanie ${M.no}</small></button>` : ''}
       <button class="btn${can ? '' : ' main'}" data-m="chicago">Czterorozdaniówka<small>Cztery rozdania i koniec, około 20 minut</small></button>
       <button class="btn" data-m="robber">Robber<small>Do dwóch wygranych partii, zapis pod kreską</small></button>
-      <button class="btn" data-m="free">Bez końca<small>Rozdanie za rozdaniem, do treningu</small></button></div>
+      <button class="btn" data-m="free">Bez końca<small>Rozdanie za rozdaniem, do treningu</small></button>
+      <button class="btn learn" data-a="tutor">Samouczek<small>${n ? n < L.length ? `Brydż od podstaw, za Tobą ${n} z ${L.length} lekcji` : 'Wszystkie lekcje za Tobą. Możesz je powtórzyć' : `Brydż od podstaw, ${L.length} krótkich lekcji z ćwiczeniami`}</small></button></div>
       ${btns(['help', 'Zasady i system'], ['settings', 'Ustawienia'])}<div class="ver" id="ver"></div></div>`;
     menu.classList.add('open'); menu.scrollTop = 0; drawVer();
     if (pendingReload) location.reload();
@@ -588,6 +623,8 @@
     if (m) { if (M && G && !(M.done && G.result) && M.log.length + G.calls.length > 0 && asked !== m) { asked = m; b.querySelector('small').textContent = 'Obecna gra przepadnie. Dotknij jeszcze raz, żeby zacząć.'; return; } asked = false; newMatch(m); return; }
     if (a === 'resume') { closeSheets(); ui = fresh(); drawAll(); if (G.phase === 'done') finishDeal(); else if (G.phase === 'play' && play().over) endPlay(); else run(); }
     if (a === 'next') nextDeal();
+    if (a === 'tutor') tutor.list();
+    if (a === 'lesson') { endLesson(); showMenu(); tutor.afterDeal(); }
     if (a === 'new') { sheet.classList.remove('open'); showMenu(); }
     if (a === 'again') { const g = G; nextDeal({ vul: g.vul, dealer: g.dealer }); }
     if (a === 'talk') showTalk(); if (a === 'review') showReview(); if (a === 'res') showResult(); if (a === 'help') showHelp(); if (a === 'settings') showSettings();
@@ -609,5 +646,5 @@
     navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had) return; if (menu.classList.contains('open') && !sheet.classList.contains('open')) location.reload(); else pendingReload = true; });
   }
   showMenu();
-  self.__brydz = { get G() { return G; }, get M() { return M; }, set, call, put, ui: () => ui, draw, load: (m, g) => { stop(); M = m; G = g; ui = fresh(); closeSheets(); drawAll(); run(); } };
+  self.__brydz = { tutor, get G() { return G; }, get M() { return M; }, set, call, put, ui: () => ui, draw, load: (m, g) => { stop(); M = m; G = g; ui = fresh(); closeSheets(); drawAll(); run(); } };
 }
