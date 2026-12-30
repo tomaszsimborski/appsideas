@@ -19,7 +19,7 @@ const usun = async k => { mem.delete(k); try { await op('readwrite', s => s.dele
 const wczytaj = async () => { try { const b = await baza; if (b) { const [k, v] = await Promise.all([op('readonly', s => s.getAllKeys()), op('readonly', s => s.getAll())]); k.forEach((x, i) => mem.set(x, v[i])); } } catch {} };
 
 // ---- stan ----
-let S, G, map, demo = null, rec = null, wid = 'mapa', wybrany = null, zazn = null, filtr = { r: 'plagne', d: '', q: '' }, sledz = true, trojD = true;
+let S, G, map, demo = null, rec = null, wid = 'mapa', wybrany = null, zazn = null, filtr = { r: 'plagne', d: '', q: '', otw: false, os: '' }, sledz = true, trojD = true;
 let ostatnia = null; // bieżąca analiza nagrania
 const wyn = new Map(); // analiza zapisanych dni
 const kluczeDni = () => [...mem.keys()].filter(k => k.startsWith('dzien-')).sort().reverse();
@@ -334,17 +334,19 @@ function profil(w) {
 }
 function wOsiag(el) {
   const g = grupy(), w = g.flatMap(x => x.l), n = w.filter(o => o.ma).length, j = (o, v) => o.j === 'km' ? km(v) : lb(Math.min(v, 1e9));
-  el.innerHTML = `<h1>Osiągnięcia</h1><p class="pod">Zdobyte ${n} z ${w.length}${demo ? ' w dniu pokazowym' : ''}</p>${g.map(x => `<h2>${x.gr}</h2><div class="odzn">${x.l.map(o => `<div class="odz ${o.ma ? '' : 'nie'}" style="--p:${Math.min(100, 100 * o.v / o.cel)}%"><span class="kr ${o.k}">${esc(o.z)}</span><b>${esc(o.n)}</b><small>${esc(o.o)}</small><small class="kiedy">${o.ma ? esc(new Date(o.kiedy + 'T12:00').toLocaleDateString('pl-PL', { day: 'numeric', month: 'long' })) : o.cel > 1 ? `${j(o, o.v)} / ${j(o, o.cel)}${o.j ? ' ' + o.j : ''}` : ''}</small></div>`).join('')}</div>`).join('')}`;
+  el.innerHTML = `<h1>Osiągnięcia</h1><p class="pod">Zdobyte ${n} z ${w.length}${demo ? ' w dniu pokazowym' : ''}</p><div class="filtr swipe" id="osf">${[['', 'Wszystkie'], ['+', `Zrobione (${n})`], ...g.map(x => [x.gr, x.gr])].map(([k, t]) => `<button data-o="${esc(k)}" aria-pressed="${filtr.os === k}">${esc(t)}</button>`).join('')}</div>${filtr.os === '+' && !n ? '<p class="uwaga">Jeszcze nic tu nie ma. Pierwsze osiągnięcie wpadnie po pierwszym zjeździe.</p>' : ''}${g.map(x => ({ ...x, l: x.l.filter(o => filtr.os !== '+' || o.ma) })).filter(x => x.l.length && (!filtr.os || filtr.os === '+' || filtr.os === x.gr)).map(x => `<h2>${x.gr}</h2><div class="odzn">${x.l.map(o => `<div class="odz ${o.ma ? '' : 'nie'}" style="--p:${Math.min(100, 100 * o.v / o.cel)}%"><span class="kr ${o.k}">${esc(o.z)}</span><b>${esc(o.n)}</b><small>${esc(o.o)}</small><small class="kiedy">${o.ma ? esc(new Date(o.kiedy + 'T12:00').toLocaleDateString('pl-PL', { day: 'numeric', month: 'long' })) : o.cel > 1 ? `${j(o, o.v)} / ${j(o, o.cel)}${o.j ? ' ' + o.j : ''}` : ''}</small></div>`).join('')}</div>`).join('')}`;
+  const f = $('#osf'); f.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { filtr.os = filtr.os === b.dataset.o ? '' : b.dataset.o; const x = f.scrollLeft; widok('osiag'); $('#osf').scrollLeft = x; $('#osf [aria-pressed=true]')?.scrollIntoView({ inline: 'nearest', block: 'nearest' }); });
 }
 function wTrasy(el) {
   const ma = zaliczone(), w = S.siec.pistes.filter(p => p.z && p.r === filtr.r);
-  el.innerHTML = `<h1>Trasy</h1><p class="pod" id="tile"></p><div class="filtr">${[['plagne', 'La Plagne'], ['arcs', 'Les Arcs']].map(([r, n]) => `<button data-r="${r}" aria-pressed="${filtr.r === r}">${n}</button>`).join('')}</div>
+  el.innerHTML = `<h1>Trasy</h1><p class="pod" id="tile"></p><div class="filtr">${[['plagne', 'La Plagne'], ['arcs', 'Les Arcs']].map(([r, n]) => `<button data-r="${r}" aria-pressed="${filtr.r === r}">${n}</button>`).join('')}${swiezy() ? `<button id="fotw" aria-pressed="${filtr.otw}">Otwarte</button>` : ''}</div>
     <div class="filtr">${['z', 'n', 'c', 'k'].map(d => `<button data-d="${d}" aria-pressed="${filtr.d === d}"><i style="background:var(--${d});${d === 'k' ? 'box-shadow:0 0 0 1px #fff' : ''}"></i>${w.filter(p => p.d === d && ma.has(p.id)).length}/${w.filter(p => p.d === d).length}</button>`).join('')}</div>
     <input id="szukaj" type="search" placeholder="Szukaj trasy" aria-label="Szukaj trasy" value="${esc(filtr.q)}"><div class="lista" id="tl"></div>`;
   const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  const lista = () => { const l = w.filter(p => (!filtr.d || p.d === filtr.d) && norm(p.n).includes(norm(filtr.q))).sort((a, b) => a.n.localeCompare(b.n, 'fr'));
+  const lista = () => { const l = w.filter(p => (!filtr.d || p.d === filtr.d) && (!filtr.otw || !swiezy() || 'oc'.includes(stTrasy(p) || '-')) && norm(p.n).includes(norm(filtr.q))).sort((a, b) => a.n.localeCompare(b.n, 'fr'));
     $('#tile').textContent = `Zaliczone ${w.filter(p => ma.has(p.id)).length} z ${w.length}. Trasa się liczy, gdy przejedziesz co najmniej 60% jej wysokości.${swiezy() ? ` Zamknięte: ${w.filter(p => stTrasy(p) === 'z').length} (stan z ${stanZ()}).` : ''}`;
     $('#tl').innerHTML = l.map(p => `<button class="poz" data-t="${p.id}">${krTrasa(p)}<span><b>${esc(p.n)}</b><small>${km(p.len)} km, ${lb(p.hi - p.lo)} m w dół</small></span>${stTrasy(p) === 'z' ? `<span class="pr zamk">${ZAK}zamknięta</span>` : ''}${ma.has(p.id) ? '<span class="pr ptak">zaliczona</span>' : ''}</button>`).join('') || '<p class="pod">Nie ma takiej trasy.</p>'; $('#tl').querySelectorAll('[data-t]').forEach(b => b.onclick = () => pokazTrase(+b.dataset.t)); };
+  $('#fotw') && ($('#fotw').onclick = () => { filtr.otw = !filtr.otw; $('#fotw').setAttribute('aria-pressed', filtr.otw); lista(); });
   lista(); $('#szukaj').oninput = e => { filtr.q = e.target.value; lista(); };
   el.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { filtr.r = b.dataset.r; wTrasy(el); }); el.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { filtr.d = filtr.d === b.dataset.d ? '' : b.dataset.d; wTrasy(el); });
 }

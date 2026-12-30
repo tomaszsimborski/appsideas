@@ -123,3 +123,4 @@ body.demo #widok{padding-top:calc(74px + var(--gora))}
 .nag{padding-right:44px}.nag h2{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nag p b{color:var(--tusz)}
 .limit{display:flex;align-items:center;gap:10px;margin-top:10px}.limit span{font-weight:700;margin-right:auto}.limit .kr{width:44px;height:44px;border:3px solid #fff;box-shadow:0 0 0 1px #16181b30}.limit .poza{opacity:.3}.limit [aria-checked=true]{box-shadow:0 0 0 3px var(--tyczka)}.limit svg,.pies svg{width:22px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}.pies{background:#d6147f}.pies svg{stroke-width:2}
 .kroki{margin-top:6px;max-height:34vh;overflow:auto}
+.swipe{flex-wrap:nowrap;overflow-x:auto;margin-inline:-16px;padding:2px 16px;scrollbar-width:none;overscroll-behavior-x:contain}.swipe::-webkit-scrollbar{display:none}.swipe button{flex:none;white-space:nowrap}
