@@ -2,6 +2,7 @@ import * as ml from './vendor/maplibre-gl.mjs';
 import * as A from './analiza.js';
 import { ekipa } from './znajomi.js';
 import { nawigacja } from './nawigacja.js';
+import { pogoda } from './pogoda.js';
 import { instalacja, pokazInstalacje, doInstalacji, ZNAK } from './instalacja.js';
 const $ = s => document.querySelector(s), esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const lb = (n, m = 0) => Number(n).toLocaleString('pl-PL', { minimumFractionDigits: m, maximumFractionDigits: m });
@@ -303,18 +304,24 @@ $('#plik').onchange = async e => {
 };
 
 // ---- widoki ----
+let jazda = 'dni'; // „Jazda” ma dwa taby: dni i osiag
 function widok(w) {
-  wid = w; document.querySelectorAll('#nawig button').forEach(b => b.dataset.w === w ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
-  const el = $('#widok'); document.body.classList.toggle('lista-w', w !== 'mapa'); el.hidden = w === 'mapa'; if (w !== 'mapa') { ({ dni: wDni, osiag: wOsiag, trasy: wTrasy, znajomi: Z.widok })[w](el); el.scrollTop = 0; } panel();
+  if (w === 'jazda') w = jazda; const J = w === 'dni' || w === 'osiag'; if (J) jazda = w;
+  wid = w; document.querySelectorAll('#nawig button').forEach(b => b.dataset.w === (J ? 'jazda' : w) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  const el = $('#widok'); document.body.classList.toggle('lista-w', w !== 'mapa'); el.hidden = w === 'mapa'; if (w !== 'mapa') { ({ dni: wDni, osiag: wOsiag, trasy: wTrasy, pogoda: PG.widok, znajomi: Z.widok })[w](el); if (J) tabyJazdy(el); el.scrollTop = 0; } panel();
+}
+function tabyJazdy(el) {
+  const dzien = wid === 'dni' && wybrany; el.insertAdjacentHTML('afterbegin', `${dzien ? '' : '<h1>Jazda</h1>'}<div class="taby" role="tablist">${[['dni', 'Dni na nartach'], ['osiag', 'Osiągnięcia']].map(([k, n]) => `<button role="tab" data-j="${k}" aria-selected="${wid === k}">${n}</button>`).join('')}</div>`);
+  el.querySelectorAll('[data-j]').forEach(b => b.onclick = () => { if (b.dataset.j === 'dni' && wid === 'dni' && !demo) wybrany = null; widok(b.dataset.j); });
 }
 const figury = (p) => `<div class="fig"><div><b>${lb(p.spadek)}<small> m</small></b>w dół</div><div><b>${km(p.dyst)}<small> km</small></b>zjazdów</div><div><b>${p.zjazdy}</b>${odm(p.zjazdy, 'zjazd', 'zjazdy', 'zjazdów')}</div><div><b>${kmh(p.vmax)}<small> km/h</small></b>najszybciej</div><div><b>${lb(p.hi)}<small> m</small></b>najwyżej</div><div><b>${mn(p.ruch)}</b>w ruchu</div></div>`;
 function wDni(el) {
   const k = demo ? ['pokaz'] : kluczeDni(); if (wybrany && !k.includes(wybrany)) wybrany = null;
   if (wybrany) return wDzien(el, wybrany);
-  if (!k.length) { el.innerHTML = `<h1>Dni na nartach</h1><p class="pod">Tu pojawi się każdy dzień: zjazdy, wyciągi i profil wysokości.</p><div class="rzad"><button class="g start" id="d1">Zobacz dzień pokazowy</button><button class="g" id="d2">Wczytaj GPX</button></div>
+  if (!k.length) { el.innerHTML = `<p class="pod">Tu pojawi się każdy dzień: zjazdy, wyciągi i profil wysokości.</p><div class="rzad"><button class="g start" id="d1">Zobacz dzień pokazowy</button><button class="g" id="d2">Wczytaj GPX</button></div>
     <p class="uwaga">Masz ślady w Slopes? Otwórz tam nagranie z dziennika, wybierz trzy kropki, „Export As” i „GPX File”, a potem wczytaj plik tutaj.</p>`; $('#d1').onclick = () => { widok('mapa'); startDemo(); }; $('#d2').onclick = () => $('#plik').click(); return; }
   const P = k.map(x => dzienWynik(x).podsum), s = f => P.reduce((a, p) => a + f(p), 0);
-  el.innerHTML = `<h1>Dni na nartach</h1><p class="pod">${k.length} ${odm(k.length, 'dzień', 'dni', 'dni')}, razem ${lb(s(p => p.spadek))} m w dół i ${km(s(p => p.dyst))} km zjazdów</p><div class="lista">${k.map((x, i) => `<button class="poz" data-k="${esc(x)}"><span class="kr n">${+P[i].dzien.slice(8)}</span><span><b>${esc(datPl(P[i].dzien))}</b><small>${P[i].zjazdy} ${odm(P[i].zjazdy, 'zjazd', 'zjazdy', 'zjazdów')}, ${km(P[i].dyst)} km</small></span><span class="pr"><b>${lb(P[i].spadek)} m</b></span></button>`).join('')}</div><div class="rzad"><button class="g" id="d2">Wczytaj GPX</button></div>`;
+  el.innerHTML = `<p class="pod">${k.length} ${odm(k.length, 'dzień', 'dni', 'dni')}, razem ${lb(s(p => p.spadek))} m w dół i ${km(s(p => p.dyst))} km zjazdów</p><div class="lista">${k.map((x, i) => `<button class="poz" data-k="${esc(x)}"><span class="kr n">${+P[i].dzien.slice(8)}</span><span><b>${esc(datPl(P[i].dzien))}</b><small>${P[i].zjazdy} ${odm(P[i].zjazdy, 'zjazd', 'zjazdy', 'zjazdów')}, ${km(P[i].dyst)} km</small></span><span class="pr"><b>${lb(P[i].spadek)} m</b></span></button>`).join('')}</div><div class="rzad"><button class="g" id="d2">Wczytaj GPX</button></div>`;
   el.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { wybrany = b.dataset.k; widok('dni'); }); $('#d2').onclick = () => $('#plik').click();
 }
 function wDzien(el, k) {
@@ -347,7 +354,7 @@ function profil(w) {
 }
 function wOsiag(el) {
   const g = grupy(), w = g.flatMap(x => x.l), n = w.filter(o => o.ma).length, j = (o, v) => o.j === 'km' ? km(v) : lb(Math.min(v, 1e9));
-  el.innerHTML = `<h1>Osiągnięcia</h1><p class="pod">Zdobyte ${n} z ${w.length}${demo ? ' w dniu pokazowym' : ''}</p><div class="filtr swipe" id="osf">${[['', 'Wszystkie'], ['+', `Zrobione (${n})`], ...g.map(x => [x.gr, x.gr])].map(([k, t]) => `<button data-o="${esc(k)}" aria-pressed="${filtr.os === k}">${esc(t)}</button>`).join('')}</div>${filtr.os === '+' && !n ? '<p class="uwaga">Jeszcze nic tu nie ma. Pierwsze osiągnięcie wpadnie po pierwszym zjeździe.</p>' : ''}${g.map(x => ({ ...x, l: x.l.filter(o => filtr.os !== '+' || o.ma) })).filter(x => x.l.length && (!filtr.os || filtr.os === '+' || filtr.os === x.gr)).map(x => `<h2>${x.gr}</h2><div class="odzn">${x.l.map(o => `<div class="odz ${o.ma ? '' : 'nie'}" style="--p:${Math.min(100, 100 * o.v / o.cel)}%"><span class="kr ${o.k}">${esc(o.z)}</span><b>${esc(o.n)}</b><small>${esc(o.o)}</small><small class="kiedy">${o.ma ? esc(new Date(o.kiedy + 'T12:00').toLocaleDateString('pl-PL', { day: 'numeric', month: 'long' })) : o.cel > 1 ? `${j(o, o.v)} / ${j(o, o.cel)}${o.j ? ' ' + o.j : ''}` : ''}</small></div>`).join('')}</div>`).join('')}`;
+  el.innerHTML = `<p class="pod">Zdobyte ${n} z ${w.length}${demo ? ' w dniu pokazowym' : ''}</p><div class="filtr swipe" id="osf">${[['', 'Wszystkie'], ['+', `Zrobione (${n})`], ...g.map(x => [x.gr, x.gr])].map(([k, t]) => `<button data-o="${esc(k)}" aria-pressed="${filtr.os === k}">${esc(t)}</button>`).join('')}</div>${filtr.os === '+' && !n ? '<p class="uwaga">Jeszcze nic tu nie ma. Pierwsze osiągnięcie wpadnie po pierwszym zjeździe.</p>' : ''}${g.map(x => ({ ...x, l: x.l.filter(o => filtr.os !== '+' || o.ma) })).filter(x => x.l.length && (!filtr.os || filtr.os === '+' || filtr.os === x.gr)).map(x => `<h2>${x.gr}</h2><div class="odzn">${x.l.map(o => `<div class="odz ${o.ma ? '' : 'nie'}" style="--p:${Math.min(100, 100 * o.v / o.cel)}%"><span class="kr ${o.k}">${esc(o.z)}</span><b>${esc(o.n)}</b><small>${esc(o.o)}</small><small class="kiedy">${o.ma ? esc(new Date(o.kiedy + 'T12:00').toLocaleDateString('pl-PL', { day: 'numeric', month: 'long' })) : o.cel > 1 ? `${j(o, o.v)} / ${j(o, o.cel)}${o.j ? ' ' + o.j : ''}` : ''}</small></div>`).join('')}</div>`).join('')}`;
   const f = $('#osf'); f.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { filtr.os = filtr.os === b.dataset.o ? '' : b.dataset.o; const x = f.scrollLeft; widok('osiag'); const n = $('#osf'), a = n.querySelector('[aria-pressed=true]'); n.scrollLeft = x; if (a) n.scrollLeft = Math.min(Math.max(x, a.offsetLeft + a.offsetWidth + 16 - n.clientWidth), a.offsetLeft - 16); });
 }
 function wTrasy(el) {
@@ -372,11 +379,12 @@ const Z = ekipa({ $, esc, dymek, odm, PODGLAD, mem, zapisz, usun, ekran, ustaw, 
 
 // ---- nawigacja ----
 const dzisStan = () => stan && A.dzien(stan.czas) === A.dzien(Date.now());
+const PG = pogoda({ $, esc, PODGLAD, wid: () => wid });
 const NW = nawigacja({ $, esc, lb, km, mn, odm, dymek, nazwa, krTrasa, WYC, ustaw, dopasuj, panel, ekran, S: () => S, pts: () => (demo || rec)?.pts, nadaje: () => Z.nadaje(), wolna: () => { sledz = false; }, pokaz: () => widok('mapa'), odswiez: () => { if (wid === 'mapa' && !zazn) panel(); },
   zamkTrasa: id => dzisStan() && stTrasy(S.siec.pistes[id]) === 'z', zamkLift: i => dzisStan() && stLiftu(S.siec.lifts[i]) === 'z' });
 
 // ---- start ----
-document.querySelectorAll('#nawig button').forEach(b => b.onclick = () => { if (b.dataset.w === 'dni' && wid === 'dni') wybrany = null; widok(b.dataset.w); });
+document.querySelectorAll('#nawig button').forEach(b => b.onclick = () => { if (b.dataset.w === 'jazda' && wid === 'dni' && !demo) wybrany = null; widok(b.dataset.w); });
 $('#demokoniec').onclick = zamknijDemo;
 $('#bcalosc').onclick = () => { sledz = false; caly(); };
 $('#bodkryj').onclick = () => {
