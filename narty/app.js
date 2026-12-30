@@ -335,7 +335,7 @@ function profil(w) {
 function wOsiag(el) {
   const g = grupy(), w = g.flatMap(x => x.l), n = w.filter(o => o.ma).length, j = (o, v) => o.j === 'km' ? km(v) : lb(Math.min(v, 1e9));
   el.innerHTML = `<h1>Osiągnięcia</h1><p class="pod">Zdobyte ${n} z ${w.length}${demo ? ' w dniu pokazowym' : ''}</p><div class="filtr swipe" id="osf">${[['', 'Wszystkie'], ['+', `Zrobione (${n})`], ...g.map(x => [x.gr, x.gr])].map(([k, t]) => `<button data-o="${esc(k)}" aria-pressed="${filtr.os === k}">${esc(t)}</button>`).join('')}</div>${filtr.os === '+' && !n ? '<p class="uwaga">Jeszcze nic tu nie ma. Pierwsze osiągnięcie wpadnie po pierwszym zjeździe.</p>' : ''}${g.map(x => ({ ...x, l: x.l.filter(o => filtr.os !== '+' || o.ma) })).filter(x => x.l.length && (!filtr.os || filtr.os === '+' || filtr.os === x.gr)).map(x => `<h2>${x.gr}</h2><div class="odzn">${x.l.map(o => `<div class="odz ${o.ma ? '' : 'nie'}" style="--p:${Math.min(100, 100 * o.v / o.cel)}%"><span class="kr ${o.k}">${esc(o.z)}</span><b>${esc(o.n)}</b><small>${esc(o.o)}</small><small class="kiedy">${o.ma ? esc(new Date(o.kiedy + 'T12:00').toLocaleDateString('pl-PL', { day: 'numeric', month: 'long' })) : o.cel > 1 ? `${j(o, o.v)} / ${j(o, o.cel)}${o.j ? ' ' + o.j : ''}` : ''}</small></div>`).join('')}</div>`).join('')}`;
-  const f = $('#osf'); f.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { filtr.os = filtr.os === b.dataset.o ? '' : b.dataset.o; const x = f.scrollLeft; widok('osiag'); $('#osf').scrollLeft = x; $('#osf [aria-pressed=true]')?.scrollIntoView({ inline: 'nearest', block: 'nearest' }); });
+  const f = $('#osf'); f.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { filtr.os = filtr.os === b.dataset.o ? '' : b.dataset.o; const x = f.scrollLeft; widok('osiag'); const n = $('#osf'), a = n.querySelector('[aria-pressed=true]'); n.scrollLeft = x; if (a) n.scrollLeft = Math.min(Math.max(x, a.offsetLeft + a.offsetWidth + 16 - n.clientWidth), a.offsetLeft - 16); });
 }
 function wTrasy(el) {
   const ma = zaliczone(), w = S.siec.pistes.filter(p => p.z && p.r === filtr.r);
@@ -386,3 +386,5 @@ try {
   $('#ladowanie').style.opacity = 0; setTimeout(() => $('#ladowanie').remove(), 500);
 } catch (e) { console.error(e); $('#ladtxt').textContent = 'Mapa się nie wczytała. Odśwież stronę.'; }
 if (/[?&]test/.test(location.search)) self.__t = { get S() { return S; }, get map() { return map; }, get rec() { return rec; }, get ost() { return ostatnia; }, get nw() { return NW.stan(); }, mem };
+// iOS potrafi zostawić stronę przesuniętą po schowaniu klawiatury, a wtedy góra jest ucięta
+addEventListener('focusout', () => setTimeout(() => { if (!/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName)) scrollTo(0, 0); }, 60));

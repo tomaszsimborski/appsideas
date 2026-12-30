@@ -6,9 +6,9 @@
 @font-face{font-family:"Barlow Bold";font-display:block;src:url(fonts/barlow-latin-700.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+2000-206F}
 :root{--snieg:#fff;--cien:#e9eef2;--tusz:#16181b;--szary:#5b646d;--tyczka:#ff5312;--z:#1c9a4b;--n:#1767c9;--c:#d9202e;--k:#16181b;--f:#7a5a9e;--l:#8b949c;--dol:env(safe-area-inset-bottom,0px);--gora:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html,body{height:100%}
-@media(display-mode:standalone){html,body{height:100vh}}
-body{margin:0;overflow:hidden;background:var(--cien);color:var(--tusz);color-scheme:light;font:500 17px/1.4 Barlow,"Arial Narrow",system-ui,sans-serif;position:relative;user-select:none;-webkit-user-select:none}
+html{height:100%;overflow:hidden;background:#fff}
+/* Bez 100vh: na iPhonie w zainstalowanej apce 100vh liczy też pasek stanu, więc przy pasku „default” dół wychodzi poza ekran. */
+body{margin:0;inset:0;overflow:hidden;background:var(--cien);color:var(--tusz);color-scheme:light;font:500 17px/1.4 Barlow,"Arial Narrow",system-ui,sans-serif;position:fixed;user-select:none;-webkit-user-select:none}
 [hidden]{display:none!important}
 button,input,select{font:inherit;color:inherit}
 button{border:0;background:none;cursor:pointer;padding:0;touch-action:manipulation}
