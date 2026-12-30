@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#ffffff">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
-<script>if(/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.maxTouchPoints>1&&/Mac/.test(navigator.userAgent))document.querySelector('[rel=manifest]').href='manifest-ios.webmanifest'</script>
+<script>addEventListener('beforeinstallprompt',e=>{e.preventDefault();self.__inst=e;dispatchEvent(new Event('sztruks-inst'))});if(/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.maxTouchPoints>1&&/Mac/.test(navigator.userAgent))document.querySelector('[rel=manifest]').href='manifest-ios.webmanifest'</script>
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
 <link rel="stylesheet" href="styl.css">
 </head>

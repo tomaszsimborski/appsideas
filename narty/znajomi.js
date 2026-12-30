@@ -1,8 +1,9 @@
 // Ekipa: konta bez hasła, link z zaproszeniem i pozycje znajomych. Baza: Supabase, tylko funkcje ekipa_* (baza/001_ekipa.sql).
 import { Marker } from './vendor/maplibre-gl.mjs';
 import * as A from './analiza.js';
-import { awatar } from './awatary.js';
+import { awatar, dekoduj, koduj, losowy, OPCJE, BARWY } from './awatary.js';
 const API = 'https://zucojauffxaqhjolxhee.supabase.co/rest/v1/rpc/', KLUCZ_API = 'sb_publishable_5YLnnddET0HO9eTRt2Od7g_vMcJdCE1'; // klucz publiczny, z założenia jawny
+import { IOS, IKONA, pokazInstalacje } from './instalacja.js';
 const BLEDY = { zle_imie: 'Wpisz imię, do 20 znaków', zla_nazwa: 'Wpisz nazwę ekipy, do 30 znaków', zly_awatar: 'Wybierz awatar', zly_link: 'To zaproszenie już nie działa. Poproś o nowy link', pelna_ekipa: 'Ekipa jest pełna, ma już 30 osób', za_duzo_ekip: 'Dziś nie można już zakładać ekip, spróbuj jutro', tylko_zalozyciel: 'Może to zrobić tylko założyciel ekipy', brak_konta: 'Nie ma Cię już w tej ekipie', siec: 'Brak połączenia, spróbuj za chwilę' };
 async function rpc(f, a) {
   let r; try { r = await fetch(API + 'ekipa_' + f, { method: 'POST', headers: { apikey: KLUCZ_API, 'Content-Type': 'application/json' }, body: JSON.stringify(a), signal: AbortSignal.timeout(12000) }); } catch { throw Error('siec'); }
@@ -11,7 +12,7 @@ async function rpc(f, a) {
 }
 
 export function ekipa(c) { // c: uchwyty z app.js
-  const { $, esc, dymek } = c, IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent)), IKONA = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  const { $, esc, dymek } = c;
   let E = null, stan = null, wziety = 0, blad = false, zapr = null, wybor = Math.floor(Math.random() * 20), nadaje = false, wid = null, fix = null, bufor = [], wyslany = 0, wyslFix = null, pytany = 0, zajety = false, wys = false;
   const znaczniki = new Map(), dzis = () => A.dzien(Date.now());
   const kom = e => dymek(BLEDY[e.message] || BLEDY.siec);
@@ -70,9 +71,15 @@ export function ekipa(c) { // c: uchwyty z app.js
   function karta(id) { const o = os(id); return o ? `<div class="teraz">${awatar(o.awatar)}<div><h2>${esc(o.imie)}</h2><p>${esc(opis(o))}</p></div></div><div class="licz"><div><b>${o.v != null && wiek(o) < 120 ? Math.round(o.v * 3.6) : '–'}<small> km/h</small></b>prędkość</div><div><b>${o.lon != null && naMapie(o) ? Math.round(c.S().alt(o.lon, o.lat)) : '–'}<small> m</small></b>wysokość</div></div>` : ''; }
 
   // ---- zakładka ----
-  const wybierak = nr => `<fieldset class="wyb"><legend>Awatar</legend>${[...Array(20)].map((_, i) => `<label><input type="radio" name="aw" value="${i}" ${i === nr ? 'checked' : ''} aria-label="${i < 10 ? 'Męski' : 'Damski'} ${i % 10 + 1}">${awatar(i)}</label>`).join('')}</fieldset>`;
+  // kreator awatara: sześć wyborów, podgląd na górze, a zestawy i twarze od razu na wybranej postaci
+  const NAZWY = { plec: 'Płeć', sprzet: 'Na czym jeździsz', zestaw: 'Czapka i gogle', twarz: 'Twarz', wlosy: 'Włosy', kolor: 'Kolor włosów', broda: 'Broda' };
+  const wybierak = nr => { const a = dekoduj(nr ?? losowy()), radio = (p, i, w, k = '') => `<label class="${k}"><input type="radio" name="aw-${p}" value="${i}" ${a[p] === i ? 'checked' : ''} aria-label="${esc(OPCJE[p][i])}">${w}</label>`;
+    const co = { zestaw: i => radio('zestaw', i, '<i data-p="zestaw"></i>'), twarz: i => radio('twarz', i, '<i data-p="twarz"></i>'), kolor: i => radio('kolor', i, `<i class="barwa" style="background:${BARWY[i]}"></i>`), broda: i => i ? radio('broda', i, `<i class="barwa" style="background:${BARWY[i - 1]}"></i>`) : radio('broda', 0, '<span>Brak</span>', 'tekst') };
+    return `<div class="kreator"><div class="podg" id="podg"></div>${Object.keys(OPCJE).map(p => `<fieldset class="wyb w-${p}" data-f="${p}"><legend>${NAZWY[p]}</legend>${OPCJE[p].map((t, i) => co[p] ? co[p](i) : radio(p, i, `<span>${t}</span>`, 'tekst')).join('')}</fieldset>`).join('')}</div>`; };
+  const zKreatora = el => Object.fromEntries(Object.keys(OPCJE).map(p => [p, +(el.querySelector(`[name=aw-${p}]:checked`)?.value ?? 0)]));
+  function kreator(el) { const k = el.querySelector('.kreator'), odsw = () => { const a = zKreatora(el); $('#podg').innerHTML = awatar(koduj(a)); k.querySelector('[data-f=broda]').hidden = !!a.plec; k.querySelectorAll('i[data-p]').forEach(i => { i.innerHTML = awatar(koduj({ ...a, [i.dataset.p]: +i.previousElementSibling.value })); }); }; k.onchange = odsw; odsw(); }
   const pole = (id, n, v, max, x = '') => `<label class="pole" for="${id}">${n}<input id="${id}" value="${esc(v)}" maxlength="${max}" autocomplete="off" ${x}></label>`;
-  const jaki = el => +(el.querySelector('[name=aw]:checked')?.value ?? -1);
+  const jaki = el => koduj(zKreatora(el));
   const praca = async (b, f) => { if (b.disabled) return; b.disabled = true; try { await f(); } catch (e) { kom(e); } b.disabled = false; };
   const pewne = (b, f) => { if (b.dataset.p) return f(); const t = b.textContent; b.dataset.p = 1; b.textContent = 'Na pewno?'; setTimeout(() => { if (b.isConnected) { delete b.dataset.p; b.textContent = t; } }, 3000); };
   async function wejdz(klucz) { const st = E, sId = stan?.osoby.find(o => o.ja)?.id; if (nadaje) await ustawNadawanie(false); if (st && sId) rpc('usun', { p_klucz: st.klucz, p_osoba: sId }).catch(() => {}); E = { klucz }; stan = null; zapr = null; await c.zapisz('ekipa', E); if (!IOS || IKONA) history.replaceState(null, '', location.pathname); await pobierz(); c.widok('znajomi'); }
@@ -83,15 +90,15 @@ export function ekipa(c) { // c: uchwyty z app.js
   function widok(el) {
     if (c.PODGLAD) { el.innerHTML = '<h1>Znajomi</h1><p class="pod">Ekipa działa tylko w apce na stronie, bo ten podgląd nie ma dostępu do internetu ani GPS.</p>'; return; }
     if (zapr) {
-      el.innerHTML = `<h1>${esc(zapr.nazwa)}</h1><p class="pod">Zaproszenie do ekipy. ${E ? 'Dołączenie oznacza wyjście z obecnej ekipy.' : 'Wpisz imię, wybierz awatar i gotowe.'}</p>${IOS && !IKONA ? '<p class="uwaga">Najpierw dodaj apkę do ekranu początkowego („Udostępnij”, potem „Do ekranu początkowego”) i dołącz dopiero z ikony. Safari i ikona mają osobną pamięć, więc inaczej trzeba będzie dołączać drugi raz.</p>' : ''}
+      el.innerHTML = `<h1>${esc(zapr.nazwa)}</h1><p class="pod">Zaproszenie do ekipy. ${E ? 'Dołączenie oznacza wyjście z obecnej ekipy.' : 'Wpisz imię, ustaw awatar i gotowe.'}</p>${IOS && !IKONA ? '<p class="uwaga">Najpierw zainstaluj apkę i dołącz dopiero z jej ikony. Safari i ikona mają osobną pamięć, więc inaczej trzeba będzie dołączać drugi raz.</p><div class="rzad"><button class="g" id="jakinst2">Pokaż, jak zainstalować</button></div>' : ''}
         ${pole('fimie', 'Imię', '', 20)}${wybierak(wybor)}<div class="rzad"><button class="g start" id="dolacz">Dołącz</button><button class="g" id="nie">Nie teraz</button></div>`;
-      $('#dolacz').onclick = e => praca(e.target, async () => wejdz(await rpc('dolacz', { p_kod: zapr.kod, p_imie: $('#fimie').value, p_awatar: jaki(el) })));
+      $('#jakinst2') && ($('#jakinst2').onclick = pokazInstalacje); kreator(el); $('#dolacz').onclick = e => praca(e.target, async () => wejdz(await rpc('dolacz', { p_kod: zapr.kod, p_imie: $('#fimie').value, p_awatar: jaki(el) })));
       $('#nie').onclick = () => { zapr = null; history.replaceState(null, '', location.pathname); c.widok(E ? 'znajomi' : 'mapa'); }; return;
     }
     if (!E) {
       el.innerHTML = `<h1>Znajomi</h1><p class="pod">Załóż ekipę, wyślij znajomym link i zobaczcie się na mapie.</p>${pole('fnazwa', 'Nazwa ekipy', '', 30, 'placeholder="np. Paradiski 2027"')}${pole('fimie', 'Twoje imię', '', 20)}${wybierak(wybor)}<div class="rzad"><button class="g start" id="zaloz">Załóż ekipę</button></div>
         <h2>Mam zaproszenie</h2>${pole('flink', 'Wklej link od znajomego', '', 200)}<div class="rzad"><button class="g" id="zlinku">Dalej</button></div>`;
-      $('#zaloz').onclick = e => praca(e.target, async () => wejdz(await rpc('zaloz', { p_nazwa: $('#fnazwa').value, p_imie: $('#fimie').value, p_awatar: jaki(el) })));
+      kreator(el); $('#zaloz').onclick = e => praca(e.target, async () => wejdz(await rpc('zaloz', { p_nazwa: $('#fnazwa').value, p_imie: $('#fimie').value, p_awatar: jaki(el) })));
       $('#zlinku').onclick = e => praca(e.target, async () => { const k = kod($('#flink').value); if (!k) throw Error('zly_link'); await zaproszenie(k); c.widok('znajomi'); }); return;
     }
     el.innerHTML = `<h1 id="ename">${esc(stan?.nazwa || 'Znajomi')}</h1><p class="pod" id="est"></p>
@@ -104,7 +111,7 @@ export function ekipa(c) { // c: uchwyty z app.js
       if (navigator.share) { try { await navigator.share({ title: 'Sztruks', text, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
       try { await navigator.clipboard.writeText(url); dymek('Link skopiowany', 'Wklej go w wiadomości do znajomych'); } catch { dymek('Link do ekipy', url); }
     };
-    $('#profil2').onclick = () => { const o = stan?.osoby.find(x => x.ja); if (!o) return; el.innerHTML = `<h1>Twój profil</h1>${pole('fimie', 'Imię', o.imie, 20)}${wybierak(o.awatar)}<div class="rzad"><button class="g start" id="zapiszp">Zapisz</button><button class="g" id="anuluj">Anuluj</button></div>`; $('#anuluj').onclick = () => c.widok('znajomi'); $('#zapiszp').onclick = e => praca(e.target, async () => { await rpc('profil', { p_klucz: E.klucz, p_imie: $('#fimie').value, p_awatar: jaki(el) }); await pobierz(); c.widok('znajomi'); }); };
+    $('#profil2').onclick = () => { const o = stan?.osoby.find(x => x.ja); if (!o) return; el.innerHTML = `<h1>Twój profil</h1>${pole('fimie', 'Imię', o.imie, 20)}${wybierak(o.awatar)}<div class="rzad"><button class="g start" id="zapiszp">Zapisz</button><button class="g" id="anuluj">Anuluj</button></div>`; kreator(el); $('#anuluj').onclick = () => c.widok('znajomi'); $('#zapiszp').onclick = e => praca(e.target, async () => { await rpc('profil', { p_klucz: E.klucz, p_imie: $('#fimie').value, p_awatar: jaki(el) }); await pobierz(); c.widok('znajomi'); }); };
     $('#nowylink').onclick = e => pewne(e.target, () => praca(e.target, async () => { await rpc('nowy_link', { p_klucz: E.klucz }); await pobierz(); dymek('Stary link już nie działa', 'Nowy wyślesz przyciskiem „Wyślij zaproszenie”'); c.widok('znajomi'); }));
     $('#wyjdz').onclick = e => pewne(e.target, () => praca(e.target, async () => { const id = stan?.osoby.find(o => o.ja)?.id; if (!id) throw Error('siec'); await rpc('usun', { p_klucz: E.klucz, p_osoba: id }); await koniec(); c.widok('znajomi'); }));
     lista(); pobierz();

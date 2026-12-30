@@ -1,6 +1,7 @@
 import * as ml from './vendor/maplibre-gl.mjs';
 import * as A from './analiza.js';
 import { ekipa } from './znajomi.js';
+import { instalacja, pokazInstalacje, doInstalacji, ZNAK } from './instalacja.js';
 const $ = s => document.querySelector(s), esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const lb = (n, m = 0) => Number(n).toLocaleString('pl-PL', { minimumFractionDigits: m, maximumFractionDigits: m });
 const km = m => lb(m / 1000, 1), kmh = v => Math.round(v * 3.6), mn = s => s < 3600 ? `${Math.max(1, Math.round(s / 60))} min` : `${Math.floor(s / 3600)} h ${String(Math.round(s % 3600 / 60) % 60).padStart(2, '0')} min`;
@@ -167,10 +168,10 @@ function panel() {
     el.insertAdjacentHTML('beforeend', '<button class="x" id="zamknij" aria-label="Zamknij">×</button>'); $('#zamknij').onclick = odznacz; return;
   }
   if (rec || demo) return naZywo();
-  const d = kluczeDni();
-  el.innerHTML = `<h2>${d.length ? 'Gotowy na kolejny dzień?' : 'La Plagne i Les Arcs'}</h2>
+  el.innerHTML = `<div class="tytul"><h2>La Plagne i Les Arcs</h2>${!PODGLAD && doInstalacji() ? `<button id="jakinst" aria-label="Zainstaluj apkę">${ZNAK}</button>` : ''}</div>
     <p>${PODGLAD ? 'To podgląd: GPS w nim nie działa, ale możesz przejechać dzień pokazowy albo wczytać swój ślad.' : `${S.siec.pistes.filter(p => p.z).length} tras do zaliczenia i ${new Set(S.siec.lifts.filter(l => l.k !== 'taśma').map(l => l.g + l.r)).size} wyciągów. Dotknij trasy, żeby ją poznać.`}</p>
-    <div class="rzad">${PODGLAD ? '' : '<button class="g start" id="start">Zacznij dzień</button>'}<button class="g ${PODGLAD ? 'start' : ''}" id="pokaz">Dzień pokazowy</button><button class="g" id="wczytaj">Wczytaj GPX</button></div>`;
+    ${PODGLAD ? '' : '<div class="rzad"><button class="g start" id="start">Zacznij dzień</button></div>'}<div class="rzad pol"><button class="g" id="wczytaj">Wczytaj GPX</button><button class="g ${PODGLAD ? 'start' : ''}" id="pokaz">Dzień pokazowy</button></div>`;
+  $('#jakinst') && ($('#jakinst').onclick = pokazInstalacje);
   $('#start') && ($('#start').onclick = startGps); $('#pokaz').onclick = startDemo; $('#wczytaj').onclick = () => $('#plik').click();
 }
 function naZywo() {
@@ -345,7 +346,7 @@ try {
   await budujMape(); rysujOdkryj(); rysujZaliczone(); panel(); caly(0); document.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
   const nag = mem.get('nagranie'); // apka padła albo odświeżyła się w trakcie dnia
   if (nag?.pts?.length) { if (A.dzien(Date.now()) === A.dzien(nag.pts[0][0]) && !PODGLAD) { rec = nag; przelicz(true); panel(); sluchaj(); ekran(); dymek('Nagrywam dalej', 'Wczytałem ślad z dzisiaj'); } else { await usun('nagranie'); if (nag.pts.length > 20) await dodaj(nag.pts, 'GPS'); } }
-  Z.start(); pobierzStan();
+  Z.start(); pobierzStan(); if (!PODGLAD) instalacja(() => { if (wid === 'mapa' && !zazn && !rec && !demo) panel(); }, /[?&]test(?!-inst)/.test(location.search));
   $('#ladowanie').style.opacity = 0; setTimeout(() => $('#ladowanie').remove(), 500);
 } catch (e) { console.error(e); $('#ladtxt').textContent = 'Mapa się nie wczytała. Odśwież stronę.'; }
 if (/[?&]test/.test(location.search)) self.__t = { get S() { return S; }, get map() { return map; }, get rec() { return rec; }, get ost() { return ostatnia; }, mem };
