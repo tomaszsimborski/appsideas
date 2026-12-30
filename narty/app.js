@@ -1,5 +1,6 @@
 import * as ml from './vendor/maplibre-gl.mjs';
 import * as A from './analiza.js';
+import { ekipa } from './znajomi.js';
 const $ = s => document.querySelector(s), esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const lb = (n, m = 0) => Number(n).toLocaleString('pl-PL', { minimumFractionDigits: m, maximumFractionDigits: m });
 const km = m => lb(m / 1000, 1), kmh = v => Math.round(v * 3.6), mn = s => s < 3600 ? `${Math.max(1, Math.round(s / 60))} min` : `${Math.floor(s / 3600)} h ${String(Math.round(s % 3600 / 60) % 60).padStart(2, '0')} min`;
@@ -126,7 +127,8 @@ function panel() {
   const el = $('#panel'); el.hidden = wid !== 'mapa'; if (el.hidden) return;
   $('#bja').hidden = !rec && !demo;
   if (zazn) {
-    if (zazn.t === 'slad') {
+    if (zazn.t === 'osoba') el.innerHTML = Z.karta(zazn.id);
+    else if (zazn.t === 'slad') {
       const e = zazn.e, p = e || zazn.p, g = e?.trasy[0] && S.siec.pistes[e.trasy[0].id];
       el.innerHTML = `<div class="teraz"><span class="kr ${g?.d || 'o'}">${e ? zazn.n : +p.dzien.slice(8)}</span><div><h2>${esc(e ? g?.n || 'Zjazd' : datPl(p.dzien))}</h2><p>${e ? `zjazd o ${A.godz(e.t0)}, z ${lb(e.od)} na ${lb(e.do)} m` : `${p.zjazdy} ${odm(p.zjazdy, 'zjazd', 'zjazdy', 'zjazdów')}, ${p.ileWyc} ${odm(p.ileWyc, 'wjazd', 'wjazdy', 'wjazdów')}`}</p></div></div>
       <div class="licz"><div><b>${km(p.dyst)}<small> km</small></b>długość</div><div><b>${lb(p.spadek)}<small> m</small></b>w dół</div><div><b>${kmh(p.vmax)}<small> km/h</small></b>najszybciej</div><div><b>${e ? mn(p.ruch) : lb(p.hi) + '<small> m</small>'}</b>${e ? 'w ruchu' : 'najwyżej'}</div></div>
@@ -193,6 +195,7 @@ const ekran = async () => { try { blok = await navigator.wakeLock?.request('scre
 function sluchaj() {
   wid0 = navigator.geolocation.watchPosition(g => {
     const c = g.coords, t = Date.now(), q = rec.pts.at(-1), n = [t, +c.longitude.toFixed(6), +c.latitude.toFixed(6), Math.round(c.accuracy), c.speed == null || c.speed < 0 ? null : +c.speed.toFixed(1)];
+    if (c.accuracy <= 100) Z.gps(n);
     if (q && t - q[0] > 60000 && Math.hypot((n[1] - q[1]) * A.KX, (n[2] - q[2]) * A.KY) > 150) dymek(`Przerwa w GPS: ${mn((t - q[0]) / 1000)}`, 'Uzupełnię wyciąg, jeśli da się go rozpoznać');
     if (q && t - q[0] < 8000 && Math.hypot((n[1] - q[1]) * A.KX, (n[2] - q[2]) * A.KY) < 4) return;
     rec.pts.push(n);
@@ -203,11 +206,11 @@ function sluchaj() {
 }
 async function startGps() {
   if (!navigator.geolocation) return dymek('Ta przeglądarka nie ma GPS');
-  rec = { start: Date.now(), pts: [] }; sledz = true; znane = null; ostatnia = null; panel(); sluchaj(); await ekran();
+  rec = { start: Date.now(), pts: [] }; sledz = true; znane = null; ostatnia = null; panel(); sluchaj(); Z.sluch(); await ekran();
   if (!blok) dymek('Ekran może zgasnąć', 'Wyłącz autoblokadę w ustawieniach, bo zablokowany telefon nie nagrywa');
 }
 async function stopGps(pusty) {
-  navigator.geolocation.clearWatch(wid0); blok?.release?.().catch(() => {}); blok = null; const r = rec; rec = null; ostatnia = null; znane = null; await usun('nagranie');
+  navigator.geolocation.clearWatch(wid0); if (!Z.nadaje()) { blok?.release?.().catch(() => {}); blok = null; } const r = rec; rec = null; Z.sluch(); ostatnia = null; znane = null; await usun('nagranie');
   if (!pusty && r.pts.length > 20) { await dodaj(r.pts, 'GPS'); } else { if (!pusty) dymek('Za krótki ślad, żeby go zapisać'); panel(); }
   ustaw('ja', []);
 }
@@ -243,7 +246,7 @@ $('#plik').onchange = async e => {
 // ---- widoki ----
 function widok(w) {
   wid = w; document.querySelectorAll('#nawig button').forEach(b => b.dataset.w === w ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
-  const el = $('#widok'); document.body.classList.toggle('lista-w', w !== 'mapa'); el.hidden = w === 'mapa'; if (w !== 'mapa') { ({ dni: wDni, osiag: wOsiag, trasy: wTrasy })[w](el); el.scrollTop = 0; } panel();
+  const el = $('#widok'); document.body.classList.toggle('lista-w', w !== 'mapa'); el.hidden = w === 'mapa'; if (w !== 'mapa') { ({ dni: wDni, osiag: wOsiag, trasy: wTrasy, znajomi: Z.widok })[w](el); el.scrollTop = 0; } panel();
 }
 const figury = (p) => `<div class="fig"><div><b>${lb(p.spadek)}<small> m</small></b>w dół</div><div><b>${km(p.dyst)}<small> km</small></b>zjazdów</div><div><b>${p.zjazdy}</b>${odm(p.zjazdy, 'zjazd', 'zjazdy', 'zjazdów')}</div><div><b>${kmh(p.vmax)}<small> km/h</small></b>najszybciej</div><div><b>${lb(p.hi)}<small> m</small></b>najwyżej</div><div><b>${mn(p.ruch)}</b>w ruchu</div></div>`;
 function wDni(el) {
@@ -300,6 +303,10 @@ function wTrasy(el) {
   el.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { filtr.r = b.dataset.r; wTrasy(el); }); el.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { filtr.d = filtr.d === b.dataset.d ? '' : b.dataset.d; wTrasy(el); });
 }
 
+// ---- znajomi ----
+const Z = ekipa({ $, esc, dymek, odm, PODGLAD, mem, zapisz, usun, ekran, ustaw, widok, panel, S: () => S, map: () => map, rec: () => rec, wid: () => wid, zazn: () => zazn, odswiez: () => { if (zazn?.t === 'osoba') odznacz(); if (wid === 'znajomi') widok('znajomi'); },
+  pokazOsobe: (id, c) => { zazn = { t: 'osoba', id }; ustaw('wybor', []); sledz = false; widok('mapa'); map.easeTo({ center: c, zoom: Math.max(map.getZoom(), 13.8), padding: { top: 90, bottom: 230, left: 0, right: 0 }, duration: 900 }); } });
+
 // ---- start ----
 document.querySelectorAll('#nawig button').forEach(b => b.onclick = () => { if (b.dataset.w === 'dni' && wid === 'dni') wybrany = null; widok(b.dataset.w); });
 $('#demokoniec').onclick = zamknijDemo;
@@ -317,6 +324,7 @@ try {
   await budujMape(); rysujOdkryj(); rysujZaliczone(); panel(); caly(0); document.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
   const nag = mem.get('nagranie'); // apka padła albo odświeżyła się w trakcie dnia
   if (nag?.pts?.length) { if (A.dzien(Date.now()) === A.dzien(nag.pts[0][0]) && !PODGLAD) { rec = nag; przelicz(true); panel(); sluchaj(); ekran(); dymek('Nagrywam dalej', 'Wczytałem ślad z dzisiaj'); } else { await usun('nagranie'); if (nag.pts.length > 20) await dodaj(nag.pts, 'GPS'); } }
+  Z.start();
   $('#ladowanie').style.opacity = 0; setTimeout(() => $('#ladowanie').remove(), 500);
 } catch (e) { console.error(e); $('#ladtxt').textContent = 'Mapa się nie wczytała. Odśwież stronę.'; }
 if (/[?&]test/.test(location.search)) self.__t = { get S() { return S; }, get map() { return map; }, get rec() { return rec; }, get ost() { return ostatnia; }, mem };
