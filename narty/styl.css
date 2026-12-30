@@ -104,3 +104,7 @@ body.demo #widok{padding-top:calc(74px + var(--gora))}
 @media(max-width:380px){#nawig button{font-size:13px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media(min-width:900px){#panel{left:16px;right:auto;width:400px;bottom:calc(78px + var(--dol));border-radius:20px;padding:16px}}
+
+.zak{width:18px;height:18px;flex:none;vertical-align:-3px;margin-right:5px}
+.stan b{color:var(--c)}
+.poz .zamk{color:var(--c);font-weight:700}

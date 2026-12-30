@@ -57,7 +57,7 @@ function budujMape() {
         lifty: { type: 'geojson', data: fc(siec.lifts.map((l, i) => ({ ...linia(l.c, { i, n: l.n, k: l.k }), id: i }))) },
         stacje: { type: 'geojson', data: fc(siec.lifts.filter(l => l.k !== 'taśma').flatMap(l => [punkt(l.c[0], {}), punkt(l.c.at(-1), {})])) },
         miejsca: { type: 'geojson', data: fc([...siec.places.map(m => punkt(m.c, { n: m.n, t: 'm' })), ...siec.peaks.map(m => punkt(m.c, { n: `${m.n}\n${m.a} m`, t: 's' }))]) },
-        slad: { type: 'geojson', data: fc([]) }, wybor: { type: 'geojson', data: fc([]) }, ja: { type: 'geojson', data: fc([]) },
+        slad: { type: 'geojson', data: fc([]) }, wybor: { type: 'geojson', data: fc([]) }, stan: { type: 'geojson', data: fc([]) }, ja: { type: 'geojson', data: fc([]) },
       },
       terrain: { source: 'teren', exaggeration: 1.25 },
       layers: [
@@ -77,6 +77,7 @@ function budujMape() {
         { id: 'n-lifty', type: 'symbol', source: 'lifty', minzoom: 12.6, filter: ['!=', ['get', 'k'], 'taśma'], layout: { 'symbol-placement': 'line-center', 'text-field': ['get', 'n'], 'text-font': F, 'text-size': 13 }, paint: { 'text-color': '#3c444b', ...halo } },
         { id: 'szczyty', type: 'symbol', source: 'miejsca', minzoom: 11, filter: ['==', ['get', 't'], 's'], layout: { 'text-field': ['get', 'n'], 'text-font': F, 'text-size': 13, 'text-line-height': 1.1 }, paint: { 'text-color': '#40566b', ...halo } },
         { id: 'wioski', type: 'symbol', source: 'miejsca', filter: ['==', ['get', 't'], 'm'], layout: { 'text-field': ['get', 'n'], 'text-font': F, 'text-size': ['interpolate', ['linear'], ['zoom'], 10, 13, 14, 18], 'text-padding': 4 }, paint: { 'text-color': '#16181b', ...halo } },
+        { id: 'stan', type: 'symbol', source: 'stan', layout: { 'icon-image': 'zakaz', 'icon-size': ['interpolate', ['linear'], ['zoom'], 10.5, .4, 14, 1], 'icon-allow-overlap': true, 'icon-ignore-placement': true } },
         { id: 'ja0', type: 'circle', source: 'ja', paint: { 'circle-radius': 20, 'circle-color': '#ff5312', 'circle-opacity': .22 } },
         { id: 'ja', type: 'circle', source: 'ja', paint: { 'circle-radius': 9, 'circle-color': '#ff5312', 'circle-stroke-color': '#fff', 'circle-stroke-width': 3 } },
       ],
@@ -86,12 +87,15 @@ function budujMape() {
   map.on('dragstart', () => { sledz = false; });
   map.on('click', e => {
     if (!map.getLayer('trasy')) return;
-    const r = 14, b = [[e.point.x - r, e.point.y - r], [e.point.x + r, e.point.y + r]], f = map.queryRenderedFeatures(b, { layers: ['trasy', 'lifty'] });
+    const r = 14, b = [[e.point.x - r, e.point.y - r], [e.point.x + r, e.point.y + r]], f = map.queryRenderedFeatures(b, { layers: ['trasy', 'lifty'] }), z = map.queryRenderedFeatures(e.point, { layers: ['stan'] })[0]?.properties;
+    if (z) return z.id != null ? pokazTrase(z.id, false) : pokazLift(z.i, false);
     const t = f.find(x => x.layer.id === 'trasy' && x.properties.n) || f[0];
     if (!t) { if (zazn) odznacz(); return; }
     t.layer.id === 'trasy' ? pokazTrase(t.properties.id, false) : pokazLift(t.properties.i, false);
   });
-  return new Promise(r => map.once('load', r));
+  const c = document.createElement('canvas'); c.width = c.height = 72; const x = c.getContext('2d');
+  x.fillStyle = '#fff'; x.arc(36, 36, 35, 0, 7); x.fill(); x.beginPath(); x.fillStyle = '#d9202e'; x.arc(36, 36, 30, 0, 7); x.fill(); x.fillStyle = '#fff'; x.fillRect(18, 30, 36, 12);
+  return new Promise(r => map.once('load', () => { map.addImage('zakaz', x.getImageData(0, 0, 72, 72), { pixelRatio: 3 }); r(); }));
 }
 const ustaw = (z, f) => map.getSource(z)?.setData(fc(f));
 // w pionie patrzymy wzdłuż ośrodka (La Plagne bliżej, Les Arcs dalej), w poziomie z doliny
@@ -117,6 +121,23 @@ function rysujOdkryj() {
   map.setPaintProperty('zrobione', 'line-opacity', odkryj ? 0 : ['case', ma, 1, 0]);
 }
 
+// ---- stan tras i wyciągów z ośrodków (stan.json robi stan.py): o otwarte, c częściowo, p jeszcze nieczynne, z zamknięte ----
+let stan = null, stanO = 0; const ZAK = '<svg class="zak" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#d9202e" stroke="#fff" stroke-width="2"/><path d="M6.5 12h11" stroke="#fff" stroke-width="4"/></svg>';
+const swiezy = () => stan && Date.now() - stan.czas < 36 * 36e5, stTrasy = p => swiezy() ? stan.trasy[`${p.r}|${p.n}|${p.d}`] : '', stLiftu = l => swiezy() ? stan.wyciagi[l.id] : '';
+const stanZ = () => `${A.dzien(stan.czas) === A.dzien(Date.now()) ? 'dzisiaj' : new Date(stan.czas).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long' })}, ${A.godz(stan.czas)}`;
+const opisSt = (s, k = 'a') => s === 'z' ? `<p class="stan">${ZAK}<b>Zamknięt${k}</b> (stan z ${stanZ()})</p>` : s === 'p' ? `<p class="stan">Jeszcze nieczynn${k} (stan z ${stanZ()})</p>` : s === 'c' ? `<p class="stan">Otwart${k} częściowo (stan z ${stanZ()})</p>` : s === 'o' ? `<p class="stan">Otwart${k} (stan z ${stanZ()})</p>` : '';
+const srodek = c => { const d = [0]; for (let i = 1; i < c.length; i++) d.push(d[i - 1] + Math.hypot((c[i][0] - c[i - 1][0]) * .7, c[i][1] - c[i - 1][1])); const m = d.at(-1) / 2, i = Math.max(1, d.findIndex(x => x >= m)), f = (m - d[i - 1]) / (d[i] - d[i - 1] || 1); return [0, 1].map(j => c[i - 1][j] + f * (c[i][j] - c[i - 1][j])); };
+function rysujStan() {
+  ustaw('stan', [...S.siec.pistes.filter(p => stTrasy(p) === 'z').map(p => punkt(srodek(p.s.reduce((a, b) => b.length > a.length ? b : a)), { id: p.id })), ...S.siec.lifts.flatMap((l, i) => stLiftu(l) === 'z' ? [punkt(srodek(l.c), { i })] : [])]);
+}
+async function pobierzStan() {
+  if (Date.now() - stanO < 6e5) return; stanO = Date.now();
+  try { stan ??= JSON.parse(localStorage.getItem('sztruks-stan')); } catch {}
+  try { const r = await fetch('stan.json?' + Date.now()); if (!r.ok) throw 0; stan = await r.json(); try { localStorage.setItem('sztruks-stan', JSON.stringify(stan)); } catch {} } catch { stanO = 0; }
+  rysujStan(); if (zazn?.t === 'trasa' || zazn?.t === 'lift') panel(); if (wid === 'trasy' && document.activeElement?.id !== 'szukaj') widok('trasy');
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S && map) pobierzStan(); });
+
 // ---- karty trasy i wyciągu ----
 function pokazTrase(id, lec = true) { const p = S.siec.pistes[id]; zazn = { t: 'trasa', p }; ustaw('wybor', [linia(p.s, {})]); if (lec) { widok('mapa'); dopasuj(p.s.flat()); } sledz = false; panel(); }
 function pokazLift(i, lec = true) { const l = S.siec.lifts[i]; zazn = { t: 'lift', l }; ustaw('wybor', [linia(l.c, {})]); if (lec) { widok('mapa'); dopasuj(l.c); } sledz = false; panel(); }
@@ -136,11 +157,11 @@ function panel() {
       $('#dodnia').onclick = () => { const w = wybrany; odznacz(); wybrany = w; widok('dni'); };
     } else if (zazn.t === 'trasa') {
       const p = zazn.p, spad = p.hi - p.lo, ma = zaliczone().has(p.id);
-      el.innerHTML = `<div class="teraz">${krTrasa(p)}<div><h2>${esc(nazwa(p))}</h2><p>${p.d === 'l' ? 'łącznik' : 'trasa ' + A.KOLORY[p.d]}, ${p.r === 'arcs' ? 'Les Arcs' : 'La Plagne'}${ma ? ', <span class="ptak">zaliczona</span>' : ''}</p></div></div>
+      el.innerHTML = `<div class="teraz">${krTrasa(p)}<div><h2>${esc(nazwa(p))}</h2><p>${p.d === 'l' ? 'łącznik' : 'trasa ' + A.KOLORY[p.d]}, ${p.r === 'arcs' ? 'Les Arcs' : 'La Plagne'}${ma ? ', <span class="ptak">zaliczona</span>' : ''}</p>${opisSt(stTrasy(p))}</div></div>
       <div class="licz"><div><b>${km(p.len)}<small> km</small></b>długość</div><div><b>${lb(spad)}<small> m</small></b>w dół</div><div><b>${p.len > 50 ? Math.round(100 * spad / p.len) : 0}<small>%</small></b>średnio</div><div><b>${lb(p.hi)}<small> m</small></b>start</div></div>`;
     } else {
       const l = zazn.l, n = podsumy().reduce((s, d) => s + d.wyciagi.filter(w => w === l.g).length, 0);
-      el.innerHTML = `<div class="teraz"><span class="kr w">${WYC}</span><div><h2>${esc(l.n || 'Wyciąg')}</h2><p>${l.k === 'krzesło' ? 'krzesełko' : l.k === 'kolej' ? 'kolej linowa' : l.k}${l.os > 1 && l.os < 250 ? `, ${l.os}-osobow${l.k === 'krzesło' ? 'e' : l.k === 'orczyk' ? 'y' : 'a'}` : ''}${n ? `, <span class="ptak">${n}× wjazd</span>` : ''}</p></div></div>
+      el.innerHTML = `<div class="teraz"><span class="kr w">${WYC}</span><div><h2>${esc(l.n || 'Wyciąg')}</h2><p>${l.k === 'krzesło' ? 'krzesełko' : l.k === 'kolej' ? 'kolej linowa' : l.k}${l.os > 1 && l.os < 250 ? `, ${l.os}-osobow${l.k === 'krzesło' ? 'e' : l.k === 'orczyk' ? 'y' : 'a'}` : ''}${n ? `, <span class="ptak">${n}× wjazd</span>` : ''}</p>${opisSt(stLiftu(l), 'y')}</div></div>
       <div class="licz"><div><b>${km(l.len)}<small> km</small></b>długość</div><div><b>${lb(l.a1 - l.a0)}<small> m</small></b>w górę</div><div><b>${l.min ? lb(l.min) : '–'}<small> min</small></b>jazdy</div><div><b>${lb(l.a1)}<small> m</small></b>góra</div></div>`;
     }
     el.insertAdjacentHTML('beforeend', '<button class="x" id="zamknij" aria-label="Zamknij">×</button>'); $('#zamknij').onclick = odznacz; return;
@@ -297,8 +318,8 @@ function wTrasy(el) {
     <input id="szukaj" type="search" placeholder="Szukaj trasy" aria-label="Szukaj trasy" value="${esc(filtr.q)}"><div class="lista" id="tl"></div>`;
   const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const lista = () => { const l = w.filter(p => (!filtr.d || p.d === filtr.d) && norm(p.n).includes(norm(filtr.q))).sort((a, b) => a.n.localeCompare(b.n, 'fr'));
-    $('#tile').textContent = `Zaliczone ${w.filter(p => ma.has(p.id)).length} z ${w.length}. Trasa się liczy, gdy przejedziesz co najmniej 60% jej wysokości.`;
-    $('#tl').innerHTML = l.map(p => `<button class="poz" data-t="${p.id}">${krTrasa(p)}<span><b>${esc(p.n)}</b><small>${km(p.len)} km, ${lb(p.hi - p.lo)} m w dół</small></span><span class="pr ptak">${ma.has(p.id) ? 'zaliczona' : ''}</span></button>`).join('') || '<p class="pod">Nie ma takiej trasy.</p>'; $('#tl').querySelectorAll('[data-t]').forEach(b => b.onclick = () => pokazTrase(+b.dataset.t)); };
+    $('#tile').textContent = `Zaliczone ${w.filter(p => ma.has(p.id)).length} z ${w.length}. Trasa się liczy, gdy przejedziesz co najmniej 60% jej wysokości.${swiezy() ? ` Zamknięte: ${w.filter(p => stTrasy(p) === 'z').length} (stan z ${stanZ()}).` : ''}`;
+    $('#tl').innerHTML = l.map(p => `<button class="poz" data-t="${p.id}">${krTrasa(p)}<span><b>${esc(p.n)}</b><small>${km(p.len)} km, ${lb(p.hi - p.lo)} m w dół</small></span>${stTrasy(p) === 'z' ? `<span class="pr zamk">${ZAK}zamknięta</span>` : ''}${ma.has(p.id) ? '<span class="pr ptak">zaliczona</span>' : ''}</button>`).join('') || '<p class="pod">Nie ma takiej trasy.</p>'; $('#tl').querySelectorAll('[data-t]').forEach(b => b.onclick = () => pokazTrase(+b.dataset.t)); };
   lista(); $('#szukaj').oninput = e => { filtr.q = e.target.value; lista(); };
   el.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { filtr.r = b.dataset.r; wTrasy(el); }); el.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { filtr.d = filtr.d === b.dataset.d ? '' : b.dataset.d; wTrasy(el); });
 }
@@ -324,7 +345,7 @@ try {
   await budujMape(); rysujOdkryj(); rysujZaliczone(); panel(); caly(0); document.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
   const nag = mem.get('nagranie'); // apka padła albo odświeżyła się w trakcie dnia
   if (nag?.pts?.length) { if (A.dzien(Date.now()) === A.dzien(nag.pts[0][0]) && !PODGLAD) { rec = nag; przelicz(true); panel(); sluchaj(); ekran(); dymek('Nagrywam dalej', 'Wczytałem ślad z dzisiaj'); } else { await usun('nagranie'); if (nag.pts.length > 20) await dodaj(nag.pts, 'GPS'); } }
-  Z.start();
+  Z.start(); pobierzStan();
   $('#ladowanie').style.opacity = 0; setTimeout(() => $('#ladowanie').remove(), 500);
 } catch (e) { console.error(e); $('#ladtxt').textContent = 'Mapa się nie wczytała. Odśwież stronę.'; }
 if (/[?&]test/.test(location.search)) self.__t = { get S() { return S; }, get map() { return map; }, get rec() { return rec; }, get ost() { return ostatnia; }, mem };
