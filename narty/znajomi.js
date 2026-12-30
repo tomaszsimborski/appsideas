@@ -129,5 +129,5 @@ export function ekipa(c) { // c: uchwyty z app.js
     if (E && c.mem.get('nadaje') === dzis()) { nadaje = true; sluch(); c.ekran(); }
     const k = kod(location.search); if (k && k !== stan?.kod) try { await zaproszenie(k); c.widok('znajomi'); } catch (e) { if (!E) kom(e); }
   }
-  return { start, widok, karta, gps, sluch, nadaje: () => nadaje };
+  return { gdzie: id => { const o = os(id); return o?.lon != null ? [o.lon, o.lat] : null; }, imie: id => os(id)?.imie || 'znajomy', start, widok, karta, gps, sluch, nadaje: () => nadaje };
 }

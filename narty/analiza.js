@@ -42,7 +42,7 @@ export function przygotuj(siec, wys) {
     }
     kosze[pi] = all.size;
   });
-  return { siec, alt, X, Y, lifty, siatka, kosze, miejsca: siec.places.map(m => ({ n: m.n, x: X(m.c[0]), y: Y(m.c[1]) })) };
+  return { siec, alt, X, Y, odXY: (x, y) => [x / KX + 6.6, y / KY + 45.45], lifty, siatka, kosze, miejsca: siec.places.map(m => ({ n: m.n, x: X(m.c[0]), y: Y(m.c[1]) })) };
 }
 
 function rzut(L, x, y) { // [odległość od linii, metr wzdłuż linii]

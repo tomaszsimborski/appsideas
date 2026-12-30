@@ -22,7 +22,7 @@ b,h1,h2,h3{font-weight:700}h1,h2,h3,p{margin:0}
 #narz{position:absolute;right:12px;top:calc(12px + var(--gora));display:grid;gap:8px;z-index:5}
 #narz button{width:46px;height:46px;border-radius:50%;background:var(--snieg);box-shadow:0 1px 6px #16181b40;font-weight:700;display:grid;place-items:center}
 #narz svg{width:22px}
-#bodkryj[aria-pressed=true]{background:var(--tyczka)}#bodkryj svg{stroke-width:3}
+:is(#bodkryj,#bzamk)[aria-pressed=true]{background:var(--tyczka)}#bodkryj svg{stroke-width:3}
 svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
 #demo{position:absolute;left:12px;top:calc(12px + var(--gora));z-index:12;display:flex;gap:4px;align-items:center;background:var(--tyczka);color:#16181b;border-radius:23px;padding-left:16px;font-weight:700;height:46px}
 #demo button{height:46px;padding:0 16px;text-decoration:underline;text-underline-offset:3px}
@@ -120,3 +120,6 @@ body.demo #widok{padding-top:calc(74px + var(--gora))}
 #inst img{border-radius:15px;display:block;margin-bottom:12px}#inst p{color:var(--szary);margin-top:4px}#inst .gdzie{font-weight:700;color:var(--tusz);margin-top:16px}#inst ol{list-style:none;margin:8px 0 0;padding:0}#inst li{display:flex;gap:12px;align-items:center;padding:8px 0}#inst li i{flex:none;width:44px;height:44px;border-radius:12px;background:var(--cien);display:grid;place-items:center}
 @media(min-width:900px){#inst{margin:auto;border-radius:22px}}
 #inst:focus{outline:0}
+.nag{padding-right:44px}.nag h2{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nag p b{color:var(--tusz)}
+.limit{display:flex;align-items:center;gap:10px;margin-top:10px}.limit span{font-weight:700;margin-right:auto}.limit .kr{width:44px;height:44px;border:3px solid #fff;box-shadow:0 0 0 1px #16181b30}.limit .poza{opacity:.3}.limit [aria-checked=true]{box-shadow:0 0 0 3px var(--tyczka)}.limit svg,.pies svg{width:22px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}.pies{background:#d6147f}.pies svg{stroke-width:2}
+.kroki{margin-top:6px;max-height:34vh;overflow:auto}

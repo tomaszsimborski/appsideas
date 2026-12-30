@@ -1,6 +1,7 @@
 import * as ml from './vendor/maplibre-gl.mjs';
 import * as A from './analiza.js';
 import { ekipa } from './znajomi.js';
+import { nawigacja } from './nawigacja.js';
 import { instalacja, pokazInstalacje, doInstalacji, ZNAK } from './instalacja.js';
 const $ = s => document.querySelector(s), esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const lb = (n, m = 0) => Number(n).toLocaleString('pl-PL', { minimumFractionDigits: m, maximumFractionDigits: m });
@@ -58,7 +59,7 @@ function budujMape() {
         lifty: { type: 'geojson', data: fc(siec.lifts.map((l, i) => ({ ...linia(l.c, { i, n: l.n, k: l.k }), id: i }))) },
         stacje: { type: 'geojson', data: fc(siec.lifts.filter(l => l.k !== 'taśma').flatMap(l => [punkt(l.c[0], {}), punkt(l.c.at(-1), {})])) },
         miejsca: { type: 'geojson', data: fc([...siec.places.map(m => punkt(m.c, { n: m.n, t: 'm' })), ...siec.peaks.map(m => punkt(m.c, { n: `${m.n}\n${m.a} m`, t: 's' }))]) },
-        slad: { type: 'geojson', data: fc([]) }, wybor: { type: 'geojson', data: fc([]) }, stan: { type: 'geojson', data: fc([]) }, ja: { type: 'geojson', data: fc([]) },
+        slad: { type: 'geojson', data: fc([]) }, wybor: { type: 'geojson', data: fc([]) }, stan: { type: 'geojson', data: fc([]) }, droga: { type: 'geojson', data: fc([]) }, zamkn: { type: 'geojson', data: fc([]) }, haczyki: { type: 'geojson', data: fc([]) }, ja: { type: 'geojson', data: fc([]) },
       },
       terrain: { source: 'teren', exaggeration: 1.25 },
       layers: [
@@ -71,6 +72,7 @@ function budujMape() {
         { id: 'trasy', type: 'line', source: 'trasy', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': KOL, 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 1, 12, 2.2, 15, 7], 'line-opacity': ['match', ['get', 'd'], 'l', .6, 1] } },
         { id: 'lifty', type: 'line', source: 'lifty', paint: { 'line-color': '#3c444b', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, .8, 15, 2.4] } },
         { id: 'slupy', type: 'line', source: 'lifty', minzoom: 12, paint: { 'line-color': '#3c444b', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 5, 15, 10], 'line-dasharray': [.18, 2.2] } },
+        { id: 'zamkn', type: 'line', source: 'zamkn', layout: { visibility: 'none' }, paint: { 'line-color': ['match', ['get', 'd'], 'w', '#3c444b', 'z', '#1c9a4b', 'n', '#1767c9', 'c', '#d9202e', 'k', '#16181b', '#8b949c'], 'line-opacity': .3, 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 1.2, 12, 2.6, 15, 7], 'line-dasharray': [.9, .9] } },
         { id: 'stacje', type: 'circle', source: 'stacje', minzoom: 11.8, paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 12, 2.4, 15, 6], 'circle-color': '#fff', 'circle-stroke-color': '#3c444b', 'circle-stroke-width': 2 } },
         { id: 'slad-w', type: 'line', source: 'slad', filter: ['==', ['get', 't'], 'w'], paint: { 'line-color': '#ff5312', 'line-width': 2, 'line-dasharray': [2, 2] } },
         { id: 'slad-z', type: 'line', source: 'slad', filter: ['==', ['get', 't'], 'z'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ff5312', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 3, 15, 6] } },
@@ -78,6 +80,11 @@ function budujMape() {
         { id: 'n-lifty', type: 'symbol', source: 'lifty', minzoom: 12.6, filter: ['!=', ['get', 'k'], 'taśma'], layout: { 'symbol-placement': 'line-center', 'text-field': ['get', 'n'], 'text-font': F, 'text-size': 13 }, paint: { 'text-color': '#3c444b', ...halo } },
         { id: 'szczyty', type: 'symbol', source: 'miejsca', minzoom: 11, filter: ['==', ['get', 't'], 's'], layout: { 'text-field': ['get', 'n'], 'text-font': F, 'text-size': 13, 'text-line-height': 1.1 }, paint: { 'text-color': '#40566b', ...halo } },
         { id: 'wioski', type: 'symbol', source: 'miejsca', filter: ['==', ['get', 't'], 'm'], layout: { 'text-field': ['get', 'n'], 'text-font': F, 'text-size': ['interpolate', ['linear'], ['zoom'], 10, 13, 14, 18], 'text-padding': 4 }, paint: { 'text-color': '#16181b', ...halo } },
+        { id: 'haczyki', type: 'symbol', source: 'haczyki', minzoom: 11.5, layout: { visibility: 'none', 'icon-image': 'haczyk', 'icon-size': ['interpolate', ['linear'], ['zoom'], 11.5, .6, 14, 1], 'icon-padding': 0 } },
+        { id: 'droga0', type: 'line', source: 'droga', filter: ['==', ['geometry-type'], 'LineString'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#fff', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 7, 15, 14] } },
+        { id: 'droga', type: 'line', source: 'droga', filter: ['all', ['==', ['geometry-type'], 'LineString'], ['!=', ['get', 't'], 'x']], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#d6147f', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 4, 15, 8] } },
+        { id: 'drogap', type: 'line', source: 'droga', filter: ['==', ['get', 't'], 'x'], paint: { 'line-color': '#d6147f', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 3, 15, 5], 'line-dasharray': [1, 1] } },
+        { id: 'drogak', type: 'circle', source: 'droga', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 9, 'circle-color': ['match', ['get', 't'], 'cel', '#d6147f', '#fff'], 'circle-stroke-color': ['match', ['get', 't'], 'cel', '#fff', '#d6147f'], 'circle-stroke-width': 4 } },
         { id: 'stan', type: 'symbol', source: 'stan', layout: { 'icon-image': 'zakaz', 'icon-size': ['interpolate', ['linear'], ['zoom'], 10.5, .4, 14, 1], 'icon-allow-overlap': true, 'icon-ignore-placement': true } },
         { id: 'ja0', type: 'circle', source: 'ja', paint: { 'circle-radius': 20, 'circle-color': '#ff5312', 'circle-opacity': .22 } },
         { id: 'ja', type: 'circle', source: 'ja', paint: { 'circle-radius': 9, 'circle-color': '#ff5312', 'circle-stroke-color': '#fff', 'circle-stroke-width': 3 } },
@@ -87,16 +94,17 @@ function budujMape() {
   map.addControl(new ml.AttributionControl({ compact: true, customAttribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, Overture Maps · wysokości: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Terrain Tiles</a>' }), 'top-left');
   map.on('dragstart', () => { sledz = false; });
   map.on('click', e => {
-    if (!map.getLayer('trasy')) return;
+    if (!map.getLayer('trasy')) return; const ll = [e.lngLat.lng, e.lngLat.lat]; if (NW.klik(ll)) return;
     const r = 14, b = [[e.point.x - r, e.point.y - r], [e.point.x + r, e.point.y + r]], f = map.queryRenderedFeatures(b, { layers: ['trasy', 'lifty'] }), z = map.queryRenderedFeatures(e.point, { layers: ['stan'] })[0]?.properties;
-    if (z) return z.id != null ? pokazTrase(z.id, false) : pokazLift(z.i, false);
+    if (z) return z.id != null ? pokazTrase(z.id, false, ll) : pokazLift(z.i, false);
     const t = f.find(x => x.layer.id === 'trasy' && x.properties.n) || f[0];
-    if (!t) { if (zazn) odznacz(); return; }
-    t.layer.id === 'trasy' ? pokazTrase(t.properties.id, false) : pokazLift(t.properties.i, false);
+    if (!t) { if (zazn) odznacz(); else pokazPunkt(ll); return; }
+    t.layer.id === 'trasy' ? pokazTrase(t.properties.id, false, ll) : pokazLift(t.properties.i, false);
   });
   const c = document.createElement('canvas'); c.width = c.height = 72; const x = c.getContext('2d');
   x.fillStyle = '#fff'; x.arc(36, 36, 35, 0, 7); x.fill(); x.beginPath(); x.fillStyle = '#d9202e'; x.arc(36, 36, 30, 0, 7); x.fill(); x.fillStyle = '#fff'; x.fillRect(18, 30, 36, 12);
-  return new Promise(r => map.once('load', () => { map.addImage('zakaz', x.getImageData(0, 0, 72, 72), { pixelRatio: 3 }); r(); }));
+  return new Promise(r => map.once('load', () => { map.addImage('zakaz', x.getImageData(0, 0, 72, 72), { pixelRatio: 3 });
+    x.clearRect(0, 0, 72, 72); x.beginPath(); x.fillStyle = '#ffffffe6'; x.arc(36, 36, 27, 0, 7); x.fill(); x.beginPath(); x.strokeStyle = '#7d878f'; x.lineWidth = 8; x.lineCap = x.lineJoin = 'round'; x.moveTo(24, 37); x.lineTo(33, 46); x.lineTo(49, 27); x.stroke(); map.addImage('haczyk', x.getImageData(0, 0, 72, 72), { pixelRatio: 3 }); r(); }));
 }
 const ustaw = (z, f) => map.getSource(z)?.setData(fc(f));
 // w pionie patrzymy wzdłuż ośrodka (La Plagne bliżej, Les Arcs dalej), w poziomie z doliny
@@ -104,23 +112,27 @@ function caly(ms = 1200) {
   const c = map.getContainer(), pion = c.clientHeight > c.clientWidth, P = { top: 60, bottom: pion ? 230 : 20, left: 20, right: 20 }, b = !trojD ? (pion ? 62 : 0) : pion ? 62 : 152;
   const k = map.cameraForBounds(GRANICE, { bearing: b, padding: P }); map.easeTo({ ...k, zoom: k.zoom + (trojD ? .45 : 0), pitch: trojD ? 48 : 0, bearing: b, duration: ms });
 }
-function dopasuj(cs) { let b = [1e3, 1e3, -1e3, -1e3]; for (const c of cs) b = [Math.min(b[0], c[0]), Math.min(b[1], c[1]), Math.max(b[2], c[0]), Math.max(b[3], c[1])]; map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: { top: 90, bottom: 300, left: 40, right: 60 }, maxZoom: 14.6, pitch: trojD ? 55 : 0, bearing: map.getBearing(), duration: 1000 }); }
+function dopasuj(cs) { let b = [1e3, 1e3, -1e3, -1e3]; for (const c of cs) b = [Math.min(b[0], c[0]), Math.min(b[1], c[1]), Math.max(b[2], c[0]), Math.max(b[3], c[1])]; map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 }); map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: { top: 90, bottom: 300, left: 40, right: 60 }, maxZoom: 14.6, pitch: trojD ? 55 : 0, bearing: map.getBearing(), duration: 1000 }); }
 function rysujSlad(w, odI = 0) {
   if (!w) return ustaw('slad', []);
   ustaw('slad', w.el.filter((_, i) => i >= odI).map(e => linia(w.P.slice(e.i0, e.i1 + 1).map(p => [p.lon, p.lat]), { t: e.typ === 'zjazd' ? 'z' : 'w' })).filter(l => l.geometry.coordinates.length > 1));
 }
 let bylyMa = new Set();
-function rysujZaliczone() { const m = zaliczone(); for (const i of bylyMa) if (!m.has(i)) map.setFeatureState({ source: 'trasy', id: i }, { ma: false }); for (const i of m) map.setFeatureState({ source: 'trasy', id: i }, { ma: true }); bylyMa = m; }
+function rysujZaliczone() { const m = zaliczone(); for (const i of bylyMa) if (!m.has(i)) map.setFeatureState({ source: 'trasy', id: i }, { ma: false }); for (const i of m) map.setFeatureState({ source: 'trasy', id: i }, { ma: true }); bylyMa = m; rysujHaczyki(); }
 
-// tryb odkrywania: przejechane trasy bledną, nieprzejechane zostają w pełnym kolorze
-let odkryj = false; try { odkryj = localStorage.getItem('sztruks-odkryj') === '1'; } catch {}
+// dwa przełączniki mapy: „odkryj” lekko blednie przejechane trasy i stawia na nich szary ptaszek, „zakryj” zamienia zamknięte w blade prążki
+const pam = k => { try { return localStorage.getItem(k) === '1'; } catch { return false; } }, pamZ = (k, v) => { try { localStorage.setItem(k, v ? '1' : '0'); } catch {} };
+let odkryj = pam('sztruks-odkryj'), zakryj = pam('sztruks-zakryj');
 function rysujOdkryj() {
-  const ma = ['boolean', ['feature-state', 'ma'], false], zwykla = ['match', ['get', 'd'], 'l', .6, 1];
-  $('#bodkryj').setAttribute('aria-pressed', odkryj);
-  map.setPaintProperty('trasy', 'line-opacity', odkryj ? ['case', ma, .22, zwykla] : zwykla);
-  map.setPaintProperty('n-trasy', 'text-opacity', odkryj ? ['case', ma, .45, 1] : 1);
-  map.setPaintProperty('zrobione', 'line-opacity', odkryj ? 0 : ['case', ma, 1, 0]);
+  const ma = ['boolean', ['feature-state', 'ma'], false], zam = ['boolean', ['feature-state', 'zam'], false], zwykla = ['match', ['get', 'd'], 'l', .6, 1], P = (w, k, v) => map.setPaintProperty(w, k, v);
+  const przyp = (z, m, reszta) => zakryj || (odkryj && m != null) ? ['case', ...(zakryj ? [zam, z] : []), ...(odkryj && m != null ? [ma, m] : []), reszta] : reszta;
+  $('#bodkryj').setAttribute('aria-pressed', odkryj); $('#bzamk').setAttribute('aria-pressed', zakryj);
+  P('trasy', 'line-opacity', przyp(0, .5, zwykla)); P('n-trasy', 'text-opacity', przyp(.35, .65, 1));
+  P('zrobione', 'line-opacity', odkryj ? 0 : ['case', ...(zakryj ? [zam, 0] : []), ma, 1, 0]);
+  P('lifty', 'line-opacity', przyp(0, null, 1)); P('slupy', 'line-opacity', przyp(0, null, 1)); P('n-lifty', 'text-opacity', przyp(.35, null, 1));
+  map.setLayoutProperty('zamkn', 'visibility', zakryj ? 'visible' : 'none'); map.setLayoutProperty('haczyki', 'visibility', odkryj ? 'visible' : 'none');
 }
+function rysujHaczyki() { ustaw('haczyki', [...bylyMa].map(i => S.siec.pistes[i]).filter(p => p.n && stTrasy(p) !== 'z').map(p => punkt(srodekTrasy(p), { id: p.id }))); }
 
 // ---- stan tras i wyciągów z ośrodków (stan.json robi stan.py): o otwarte, c częściowo, p jeszcze nieczynne, z zamknięte ----
 let stan = null, stanO = 0; const ZAK = '<svg class="zak" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#d9202e" stroke="#fff" stroke-width="2"/><path d="M6.5 12h11" stroke="#fff" stroke-width="4"/></svg>';
@@ -128,8 +140,13 @@ const swiezy = () => stan && Date.now() - stan.czas < 36 * 36e5, stTrasy = p => 
 const stanZ = () => `${A.dzien(stan.czas) === A.dzien(Date.now()) ? 'dzisiaj' : new Date(stan.czas).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long' })}, ${A.godz(stan.czas)}`;
 const opisSt = (s, k = 'a') => s === 'z' ? `<p class="stan">${ZAK}<b>Zamknięt${k}</b> (stan z ${stanZ()})</p>` : s === 'p' ? `<p class="stan">Jeszcze nieczynn${k} (stan z ${stanZ()})</p>` : s === 'c' ? `<p class="stan">Otwart${k} częściowo (stan z ${stanZ()})</p>` : s === 'o' ? `<p class="stan">Otwart${k} (stan z ${stanZ()})</p>` : '';
 const srodek = c => { const d = [0]; for (let i = 1; i < c.length; i++) d.push(d[i - 1] + Math.hypot((c[i][0] - c[i - 1][0]) * .7, c[i][1] - c[i - 1][1])); const m = d.at(-1) / 2, i = Math.max(1, d.findIndex(x => x >= m)), f = (m - d[i - 1]) / (d[i] - d[i - 1] || 1); return [0, 1].map(j => c[i - 1][j] + f * (c[i][j] - c[i - 1][j])); };
+const srodekTrasy = p => srodek(p.s.reduce((a, b) => b.length > a.length ? b : a));
+let bylyZam = [];
 function rysujStan() {
-  ustaw('stan', [...S.siec.pistes.filter(p => stTrasy(p) === 'z').map(p => punkt(srodek(p.s.reduce((a, b) => b.length > a.length ? b : a)), { id: p.id })), ...S.siec.lifts.flatMap((l, i) => stLiftu(l) === 'z' ? [punkt(srodek(l.c), { i })] : [])]);
+  const zt = S.siec.pistes.filter(p => stTrasy(p) === 'z'), zl = S.siec.lifts.map((l, i) => [l, i]).filter(([l]) => stLiftu(l) === 'z');
+  for (const f of bylyZam) map.setFeatureState(f, { zam: false }); bylyZam = [...zt.map(p => ({ source: 'trasy', id: p.id })), ...zl.map(([, i]) => ({ source: 'lifty', id: i }))]; for (const f of bylyZam) map.setFeatureState(f, { zam: true });
+  ustaw('zamkn', [...zt.map(p => linia(p.s, { d: p.d })), ...zl.map(([l]) => linia(l.c, { d: 'w' }))]); rysujHaczyki();
+  ustaw('stan', [...zt.map(p => punkt(srodekTrasy(p), { id: p.id })), ...zl.map(([l, i]) => punkt(srodek(l.c), { i }))]);
 }
 async function pobierzStan() {
   if (Date.now() - stanO < 6e5) return; stanO = Date.now();
@@ -140,8 +157,10 @@ async function pobierzStan() {
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S && map) pobierzStan(); });
 
 // ---- karty trasy i wyciągu ----
-function pokazTrase(id, lec = true) { const p = S.siec.pistes[id]; zazn = { t: 'trasa', p }; ustaw('wybor', [linia(p.s, {})]); if (lec) { widok('mapa'); dopasuj(p.s.flat()); } sledz = false; panel(); }
-function pokazLift(i, lec = true) { const l = S.siec.lifts[i]; zazn = { t: 'lift', l }; ustaw('wybor', [linia(l.c, {})]); if (lec) { widok('mapa'); dopasuj(l.c); } sledz = false; panel(); }
+function pokazPunkt(c) { if (c[0] < 6.615 || c[0] > 6.882 || c[1] < 45.452 || c[1] > 45.615) return; zazn = { t: 'punkt', cel: c }; ustaw('wybor', [punkt(c, {})]); sledz = false; panel(); }
+const poczatek = p => p.s.map(s => S.alt(...s[0]) >= S.alt(...s.at(-1)) ? s[0] : s.at(-1)).reduce((a, b) => S.alt(...b) > S.alt(...a) ? b : a);
+function pokazTrase(id, lec = true, cel) { const p = S.siec.pistes[id]; zazn = { t: 'trasa', p, cel: cel || poczatek(p) }; ustaw('wybor', [linia(p.s, {})]); if (lec) { widok('mapa'); dopasuj(p.s.flat()); } sledz = false; panel(); }
+function pokazLift(i, lec = true) { const l = S.siec.lifts[i]; zazn = { t: 'lift', l, cel: l.c[0] }; ustaw('wybor', [linia(l.c, {})]); if (lec) { widok('mapa'); dopasuj(l.c); } sledz = false; panel(); }
 function odznacz() { if (zazn?.t === 'slad') rysujSlad(rec || demo ? ostatnia : null); zazn = null; ustaw('wybor', []); panel(); }
 
 // ---- panel pod mapą ----
@@ -149,7 +168,8 @@ function panel() {
   const el = $('#panel'); el.hidden = wid !== 'mapa'; if (el.hidden) return;
   $('#bja').hidden = !rec && !demo;
   if (zazn) {
-    if (zazn.t === 'osoba') el.innerHTML = Z.karta(zazn.id);
+    if (zazn.t === 'osoba') { el.innerHTML = Z.karta(zazn.id); zazn.cel = Z.gdzie(zazn.id); }
+    else if (zazn.t === 'punkt') el.innerHTML = `<div class="teraz"><div><h2>Punkt na mapie</h2><p>${lb(Math.round(S.alt(...zazn.cel)))} m n.p.m.</p></div></div>`;
     else if (zazn.t === 'slad') {
       const e = zazn.e, p = e || zazn.p, g = e?.trasy[0] && S.siec.pistes[e.trasy[0].id];
       el.innerHTML = `<div class="teraz"><span class="kr ${g?.d || 'o'}">${e ? zazn.n : +p.dzien.slice(8)}</span><div><h2>${esc(e ? g?.n || 'Zjazd' : datPl(p.dzien))}</h2><p>${e ? `zjazd o ${A.godz(e.t0)}, z ${lb(e.od)} na ${lb(e.do)} m` : `${p.zjazdy} ${odm(p.zjazdy, 'zjazd', 'zjazdy', 'zjazdów')}, ${p.ileWyc} ${odm(p.ileWyc, 'wjazd', 'wjazdy', 'wjazdów')}`}</p></div></div>
@@ -165,8 +185,10 @@ function panel() {
       el.innerHTML = `<div class="teraz"><span class="kr w">${WYC}</span><div><h2>${esc(l.n || 'Wyciąg')}</h2><p>${l.k === 'krzesło' ? 'krzesełko' : l.k === 'kolej' ? 'kolej linowa' : l.k}${l.os > 1 && l.os < 250 ? `, ${l.os}-osobow${l.k === 'krzesło' ? 'e' : l.k === 'orczyk' ? 'y' : 'a'}` : ''}${n ? `, <span class="ptak">${n}× wjazd</span>` : ''}</p>${opisSt(stLiftu(l), 'y')}</div></div>
       <div class="licz"><div><b>${km(l.len)}<small> km</small></b>długość</div><div><b>${lb(l.a1 - l.a0)}<small> m</small></b>w górę</div><div><b>${l.min ? lb(l.min) : '–'}<small> min</small></b>jazdy</div><div><b>${lb(l.a1)}<small> m</small></b>góra</div></div>`;
     }
+    if (zazn.cel) { el.insertAdjacentHTML('beforeend', `<div class="rzad"><button class="g start" id="prowadz">${zazn.t === 'lift' ? 'Prowadź do dolnej stacji' : 'Prowadź tutaj'}</button></div>`); $('#prowadz').onclick = () => { const z = zazn; zazn = null; ustaw('wybor', []); NW.prowadz(z.cel, z.t === 'trasa' ? nazwa(z.p) : z.t === 'lift' ? z.l.n || 'wyciąg' : z.t === 'osoba' ? Z.imie(z.id) : 'punkt na mapie'); }; }
     el.insertAdjacentHTML('beforeend', '<button class="x" id="zamknij" aria-label="Zamknij">×</button>'); $('#zamknij').onclick = odznacz; return;
   }
+  if (NW.aktywna()) return NW.panel(el);
   if (rec || demo) return naZywo();
   el.innerHTML = `<div class="tytul"><h2>La Plagne i Les Arcs</h2>${!PODGLAD && doInstalacji() ? `<button id="jakinst" aria-label="Zainstaluj apkę">${ZNAK}</button>` : ''}</div>
     <p>${PODGLAD ? 'To podgląd: GPS w nim nie działa, ale możesz przejechać dzień pokazowy albo wczytać swój ślad.' : `${S.siec.pistes.filter(p => p.z).length} tras do zaliczenia i ${new Set(S.siec.lifts.filter(l => l.k !== 'taśma').map(l => l.g + l.r)).size} wyciągów. Dotknij trasy, żeby ją poznać.`}</p>
@@ -174,7 +196,9 @@ function panel() {
   $('#jakinst') && ($('#jakinst').onclick = pokazInstalacje);
   $('#start') && ($('#start').onclick = startGps); $('#pokaz').onclick = startDemo; $('#wczytaj').onclick = () => $('#plik').click();
 }
+const podazaj = t => { if (!t) return; ustaw('ja', [punkt([t.lon, t.lat], {})]); if (sledz) map.easeTo({ center: [t.lon, t.lat], zoom: Math.max(map.getZoom(), 13.4), duration: demo ? 420 : 900, easing: x => x, padding: { top: 60, bottom: 230, left: 0, right: 0 } }); };
 function naZywo() {
+  if (NW.aktywna()) { podazaj(A.teraz(S, (demo || rec).pts)); return NW.ruch(); }
   const el = $('#panel'), zr = demo || rec, t = A.teraz(S, zr.pts), p = ostatnia?.podsum;
   const co = !t ? ['<span class="kr">…</span>', 'Szukam GPS', 'wyjdź pod gołe niebo'] : t.lift ? [`<span class="kr w">${WYC}</span>`, t.lift.n || 'Wyciąg', `na wyciągu, ${Math.round(t.post * 100)}% drogi`] : t.trasa ? [krTrasa(t.trasa), nazwa(t.trasa), t.v < 1 ? 'postój' : 'trasa ' + A.KOLORY[t.trasa.d]] : ['<span class="kr">?</span>', t.v < 1 ? 'Postój' : 'Poza trasą', `${lb(t.alt)} m n.p.m.`];
   if (!el.querySelector('#zywo')) {
@@ -185,7 +209,7 @@ function naZywo() {
   if (demo) { $('#tempo').textContent = demo.koniec ? 'Zobacz podsumowanie' : demo.stoi ? 'Jedź dalej' : 'Pauza'; $('#dokonca').hidden = !!demo.koniec; }
   $('#zywo').innerHTML = `<div class="teraz">${co[0]}<div><h2>${esc(co[1])}</h2><p>${esc(co[2])}</p></div></div>
     <div class="licz"><div><b>${t ? kmh(t.v) : 0}<small> km/h</small></b>prędkość</div><div><b>${lb(p?.spadek || 0)}<small> m</small></b>w dół</div><div><b>${km(p?.dyst || 0)}<small> km</small></b>zjazdów</div><div><b>${p?.zjazdy || 0}</b>${odm(p?.zjazdy || 0, 'zjazd', 'zjazdy', 'zjazdów')}</div></div>`;
-  if (t) { ustaw('ja', [punkt([t.lon, t.lat], {})]); if (sledz) map.easeTo({ center: [t.lon, t.lat], zoom: Math.max(map.getZoom(), 13.4), duration: demo ? 420 : 900, easing: x => x, padding: { top: 60, bottom: 230, left: 0, right: 0 } }); }
+  podazaj(t);
 }
 
 // ---- liczenie na bieżąco i dymki ----
@@ -208,8 +232,8 @@ async function startDemo() {
   map.easeTo({ center: calosc[0].slice(1, 3), zoom: 13.6, pitch: trojD ? 58 : 0, duration: 1200 });
   let c = 0; demo.zegar = setInterval(() => { if (!demo || demo.stoi || demo.koniec || document.hidden) return; for (let k = 0; k < 12 && demo.i < calosc.length; k++) demo.pts.push(calosc[demo.i++]); if (++c % 5 === 0) przelicz(); if (wid === 'mapa' && !zazn) naZywo(); if (demo.i >= calosc.length) demoKoniec(); }, 400);
 }
-function demoKoniec() { clearInterval(demo.zegar); $('#dymek').textContent = ''; demo.koniec = true; przelicz(true); wybrany = 'pokaz'; widok('dni'); }
-function zamknijDemo() { clearInterval(demo?.zegar); demo = null; ostatnia = null; znane = null; wybrany = null; document.body.classList.remove('demo'); $('#demo').hidden = true; ustaw('ja', []); ustaw('slad', []); rysujZaliczone(); widok('mapa'); caly(); }
+function demoKoniec() { if (NW.aktywna()) NW.koniec(); clearInterval(demo.zegar); $('#dymek').textContent = ''; demo.koniec = true; przelicz(true); wybrany = 'pokaz'; widok('dni'); }
+function zamknijDemo() { clearInterval(demo?.zegar); demo = null; if (NW.aktywna()) NW.koniec(); ostatnia = null; znane = null; wybrany = null; document.body.classList.remove('demo'); $('#demo').hidden = true; ustaw('ja', []); ustaw('slad', []); rysujZaliczone(); widok('mapa'); caly(); }
 
 // ---- nagrywanie GPS ----
 let wid0 = null, blok = null, zapisany = 0, liczony = 0;
@@ -228,11 +252,11 @@ function sluchaj() {
 }
 async function startGps() {
   if (!navigator.geolocation) return dymek('Ta przeglądarka nie ma GPS');
-  rec = { start: Date.now(), pts: [] }; sledz = true; znane = null; ostatnia = null; panel(); sluchaj(); Z.sluch(); await ekran();
+  rec = { start: Date.now(), pts: [] }; sledz = true; znane = null; ostatnia = null; panel(); sluchaj(); Z.sluch(); NW.nasluch(); await ekran();
   if (!blok) dymek('Ekran może zgasnąć', 'Wyłącz autoblokadę w ustawieniach, bo zablokowany telefon nie nagrywa');
 }
 async function stopGps(pusty) {
-  navigator.geolocation.clearWatch(wid0); if (!Z.nadaje()) { blok?.release?.().catch(() => {}); blok = null; } const r = rec; rec = null; Z.sluch(); ostatnia = null; znane = null; await usun('nagranie');
+  navigator.geolocation.clearWatch(wid0); if (!Z.nadaje()) { blok?.release?.().catch(() => {}); blok = null; } const r = rec; rec = null; Z.sluch(); NW.nasluch(); ostatnia = null; znane = null; await usun('nagranie');
   if (!pusty && r.pts.length > 20) { await dodaj(r.pts, 'GPS'); } else { if (!pusty) dymek('Za krótki ślad, żeby go zapisać'); panel(); }
   ustaw('ja', []);
 }
@@ -329,13 +353,23 @@ function wTrasy(el) {
 const Z = ekipa({ $, esc, dymek, odm, PODGLAD, mem, zapisz, usun, ekran, ustaw, widok, panel, S: () => S, map: () => map, rec: () => rec, wid: () => wid, zazn: () => zazn, odswiez: () => { if (zazn?.t === 'osoba') odznacz(); if (wid === 'znajomi') widok('znajomi'); },
   pokazOsobe: (id, c) => { zazn = { t: 'osoba', id }; ustaw('wybor', []); sledz = false; widok('mapa'); map.easeTo({ center: c, zoom: Math.max(map.getZoom(), 13.8), padding: { top: 90, bottom: 230, left: 0, right: 0 }, duration: 900 }); } });
 
+// ---- nawigacja ----
+const dzisStan = () => stan && A.dzien(stan.czas) === A.dzien(Date.now());
+const NW = nawigacja({ $, esc, lb, km, mn, odm, dymek, nazwa, krTrasa, WYC, ustaw, dopasuj, panel, ekran, S: () => S, pts: () => (demo || rec)?.pts, nadaje: () => Z.nadaje(), wolna: () => { sledz = false; }, pokaz: () => widok('mapa'), odswiez: () => { if (wid === 'mapa' && !zazn) panel(); },
+  zamkTrasa: id => dzisStan() && stTrasy(S.siec.pistes[id]) === 'z', zamkLift: i => dzisStan() && stLiftu(S.siec.lifts[i]) === 'z' });
+
 // ---- start ----
 document.querySelectorAll('#nawig button').forEach(b => b.onclick = () => { if (b.dataset.w === 'dni' && wid === 'dni') wybrany = null; widok(b.dataset.w); });
 $('#demokoniec').onclick = zamknijDemo;
 $('#bcalosc').onclick = () => { sledz = false; caly(); };
 $('#bodkryj').onclick = () => {
-  odkryj = !odkryj; try { localStorage.setItem('sztruks-odkryj', odkryj ? '1' : '0'); } catch {} rysujOdkryj();
-  if (!odkryj) dymek('Wszystkie trasy jednakowo'); else dymek('Wyróżniam trasy do odkrycia', zaliczone().size ? 'Przejechane są blade' : 'Zbledną, gdy przejedziesz pierwszą');
+  odkryj = !odkryj; pamZ('sztruks-odkryj', odkryj); rysujOdkryj();
+  if (!odkryj) dymek('Wszystkie trasy jednakowo'); else dymek('Wyróżniam trasy do odkrycia', zaliczone().size ? 'Przejechane są bledsze i mają szary znaczek' : 'Zbledną, gdy przejedziesz pierwszą');
+};
+$('#bdom').onclick = () => { sledz = false; map.easeTo({ center: S.siec.places.find(m => m.n === 'Plagne Montalbert').c, zoom: 14.2, padding: { top: 60, bottom: 230, left: 0, right: 0 }, duration: 1200 }); };
+$('#bzamk').onclick = () => {
+  zakryj = !zakryj; pamZ('sztruks-zakryj', zakryj); rysujOdkryj();
+  if (!zakryj) dymek('Zamknięte trasy w pełnym kolorze'); else dymek('Zamknięte trasy przykryte', !swiezy() ? 'Nie mam jeszcze dzisiejszego stanu z ośrodków' : `Blade prążki, stan z ${stanZ()}`);
 };
 $('#bja').onclick = () => { sledz = true; if (rec || demo) naZywo(); };
 $('#b3d').onclick = e => { trojD = !trojD; e.target.textContent = trojD ? '2D' : '3D'; e.target.setAttribute('aria-pressed', trojD); map.setTerrain(trojD ? { source: 'teren', exaggeration: 1.25 } : null); map.easeTo({ pitch: trojD ? 55 : 0, bearing: trojD ? map.getBearing() : 0, duration: 700 }); };
@@ -349,4 +383,4 @@ try {
   Z.start(); pobierzStan(); if (!PODGLAD) instalacja(() => { if (wid === 'mapa' && !zazn && !rec && !demo) panel(); }, /[?&]test(?!-inst)/.test(location.search));
   $('#ladowanie').style.opacity = 0; setTimeout(() => $('#ladowanie').remove(), 500);
 } catch (e) { console.error(e); $('#ladtxt').textContent = 'Mapa się nie wczytała. Odśwież stronę.'; }
-if (/[?&]test/.test(location.search)) self.__t = { get S() { return S; }, get map() { return map; }, get rec() { return rec; }, get ost() { return ostatnia; }, mem };
+if (/[?&]test/.test(location.search)) self.__t = { get S() { return S; }, get map() { return map; }, get rec() { return rec; }, get ost() { return ostatnia; }, get nw() { return NW.stan(); }, mem };
