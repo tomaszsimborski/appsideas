@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Sztruks</title>
+<meta name="claude:search" content="Narciarski dziennik z mapą 3D La Plagne i Les Arcs: trasy w kolorach, wyciągi, rozpoznawanie zjazdów ze śladu GPS lub pliku GPX, statystyki dnia i osiągnięcia. Jasna, zimowa mapa na cały ekran z panelem na dole. Podobne do apek typu ski tracker, jak Slopes.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-title" content="Sztruks">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<link rel="stylesheet" href="styl.css">
+</head>
+<body>
+<div id="mapa" aria-label="Mapa tras i wyciągów"></div>
+<div id="ladowanie"><b>Sztruks</b><span id="ladtxt">Ratrakuję mapę…</span></div>
+
+<div id="narz">
+  <button id="b3d" aria-pressed="true">2D</button>
+  <button id="bcalosc" aria-label="Pokaż cały ośrodek"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  <button id="bja" aria-label="Pokaż, gdzie jestem" hidden><svg viewBox="0 0 24 24"><path d="M12 3l7 17-7-4-7 4z"/></svg></button>
+</div>
+<div id="demo" hidden><span>Dzień pokazowy</span><button id="demokoniec">Zamknij</button></div>
+<div id="dymek" role="status" aria-live="polite"></div>
+
+<section id="panel"></section>
+<section id="widok" hidden></section>
+
+<nav id="nawig">
+  <button data-w="mapa" aria-current="page"><svg viewBox="0 0 24 24"><path d="M2 19l7-12 4 6 2-3 7 9z"/></svg>Mapa</button>
+  <button data-w="dni"><svg viewBox="0 0 24 24"><path d="M3 6c5 0 4 6 9 6s4 6 9 6M3 12v6M8 15v3"/></svg>Dni</button>
+  <button data-w="osiag"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="6"/><path d="M8.500 14L7 21l5-2.500L17 21l-1.500-7"/></svg>Osiągnięcia</button>
+  <button data-w="trasy"><svg viewBox="0 0 24 24"><path d="M4 5h2M10 5h10M4 12h2M10 12h10M4 19h2M10 19h10"/></svg>Trasy</button>
+</nav>
+
+<div id="kieszen" hidden><div id="kzegar"></div><div id="kinfo"></div><button id="kodblok"><i></i><span>Przytrzymaj, aby odblokować</span></button></div>
+<input type="file" id="plik" accept=".gpx,application/gpx+xml,application/xml,text/xml" multiple hidden>
+<script type="module" src="app.js"></script>
+<script>if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})</script>
+</body>
+</html>
