@@ -106,6 +106,16 @@ function rysujSlad(w, odI = 0) {
 let bylyMa = new Set();
 function rysujZaliczone() { const m = zaliczone(); for (const i of bylyMa) if (!m.has(i)) map.setFeatureState({ source: 'trasy', id: i }, { ma: false }); for (const i of m) map.setFeatureState({ source: 'trasy', id: i }, { ma: true }); bylyMa = m; }
 
+// tryb odkrywania: przejechane trasy bledną, nieprzejechane zostają w pełnym kolorze
+let odkryj = false; try { odkryj = localStorage.getItem('sztruks-odkryj') === '1'; } catch {}
+function rysujOdkryj() {
+  const ma = ['boolean', ['feature-state', 'ma'], false], zwykla = ['match', ['get', 'd'], 'l', .6, 1];
+  $('#bodkryj').setAttribute('aria-pressed', odkryj);
+  map.setPaintProperty('trasy', 'line-opacity', odkryj ? ['case', ma, .22, zwykla] : zwykla);
+  map.setPaintProperty('n-trasy', 'text-opacity', odkryj ? ['case', ma, .45, 1] : 1);
+  map.setPaintProperty('zrobione', 'line-opacity', odkryj ? 0 : ['case', ma, 1, 0]);
+}
+
 // ---- karty trasy i wyciągu ----
 function pokazTrase(id, lec = true) { const p = S.siec.pistes[id]; zazn = { t: 'trasa', p }; ustaw('wybor', [linia(p.s, {})]); if (lec) { widok('mapa'); dopasuj(p.s.flat()); } sledz = false; panel(); }
 function pokazLift(i, lec = true) { const l = S.siec.lifts[i]; zazn = { t: 'lift', l }; ustaw('wybor', [linia(l.c, {})]); if (lec) { widok('mapa'); dopasuj(l.c); } sledz = false; panel(); }
@@ -294,13 +304,17 @@ function wTrasy(el) {
 document.querySelectorAll('#nawig button').forEach(b => b.onclick = () => { if (b.dataset.w === 'dni' && wid === 'dni') wybrany = null; widok(b.dataset.w); });
 $('#demokoniec').onclick = zamknijDemo;
 $('#bcalosc').onclick = () => { sledz = false; caly(); };
+$('#bodkryj').onclick = () => {
+  odkryj = !odkryj; try { localStorage.setItem('sztruks-odkryj', odkryj ? '1' : '0'); } catch {} rysujOdkryj();
+  if (!odkryj) dymek('Wszystkie trasy jednakowo'); else dymek('Wyróżniam trasy do odkrycia', zaliczone().size ? 'Przejechane są blade' : 'Zbledną, gdy przejedziesz pierwszą');
+};
 $('#bja').onclick = () => { sledz = true; if (rec || demo) naZywo(); };
 $('#b3d').onclick = e => { trojD = !trojD; e.target.textContent = trojD ? '2D' : '3D'; e.target.setAttribute('aria-pressed', trojD); map.setTerrain(trojD ? { source: 'teren', exaggeration: 1.25 } : null); map.easeTo({ pitch: trojD ? 55 : 0, bearing: trojD ? map.getBearing() : 0, duration: 700 }); };
 try {
   const J = async u => { const r = await fetch(u); if (!r.ok) throw Error(u + ' ' + r.status); return r.json(); };
   const [siec, wys] = await Promise.all([J('data/siec.json'), J('data/wysokosci.json'), wczytaj(), document.fonts.load('16px "Barlow Bold"', 'ąA'), document.fonts.load('700 16px Barlow', 'ąA'), document.fonts.load('500 16px Barlow', 'ąA')]);
   S = A.przygotuj(siec, wys); G = A.osiagniecia(S);
-  await budujMape(); rysujZaliczone(); panel(); caly(0); document.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
+  await budujMape(); rysujOdkryj(); rysujZaliczone(); panel(); caly(0); document.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
   const nag = mem.get('nagranie'); // apka padła albo odświeżyła się w trakcie dnia
   if (nag?.pts?.length) { if (A.dzien(Date.now()) === A.dzien(nag.pts[0][0]) && !PODGLAD) { rec = nag; przelicz(true); panel(); sluchaj(); ekran(); dymek('Nagrywam dalej', 'Wczytałem ślad z dzisiaj'); } else { await usun('nagranie'); if (nag.pts.length > 20) await dodaj(nag.pts, 'GPS'); } }
   $('#ladowanie').style.opacity = 0; setTimeout(() => $('#ladowanie').remove(), 500);
