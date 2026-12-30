@@ -22,7 +22,7 @@ b,h1,h2,h3{font-weight:700}h1,h2,h3,p{margin:0}
 #narz{position:absolute;right:12px;top:calc(12px + var(--gora));display:grid;gap:8px;z-index:5}
 #narz button{width:46px;height:46px;border-radius:50%;background:var(--snieg);box-shadow:0 1px 6px #16181b40;font-weight:700;display:grid;place-items:center}
 #narz svg{width:22px}
-:is(#bodkryj,#bzamk)[aria-pressed=true]{background:var(--tyczka)}#bodkryj svg{stroke-width:3}
+:is(#bodkryj,#bzamk,#bulub)[aria-pressed=true]{background:var(--tyczka)}#bodkryj svg{stroke-width:3}
 svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
 #demo{position:absolute;left:12px;top:calc(12px + var(--gora));z-index:12;display:flex;gap:4px;align-items:center;background:var(--tyczka);color:#16181b;border-radius:23px;padding-left:16px;font-weight:700;height:46px}
 #demo button{height:46px;padding:0 16px;text-decoration:underline;text-underline-offset:3px}
@@ -124,3 +124,7 @@ body.demo #widok{padding-top:calc(74px + var(--gora))}
 .limit{display:flex;align-items:center;gap:10px;margin-top:10px}.limit span{font-weight:700;margin-right:auto}.limit .kr{width:44px;height:44px;border:3px solid #fff;box-shadow:0 0 0 1px #16181b30}.limit .poza{opacity:.3}.limit [aria-checked=true]{box-shadow:0 0 0 3px var(--tyczka)}.limit svg,.pies svg{width:22px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}.pies{background:#d6147f}.pies svg{stroke-width:2}
 .kroki{margin-top:6px;max-height:34vh;overflow:auto}
 .swipe{flex-wrap:nowrap;overflow-x:auto;margin-inline:-16px;padding:2px 16px;scrollbar-width:none;overscroll-behavior-x:contain}.swipe::-webkit-scrollbar{display:none}.swipe button{flex:none;white-space:nowrap}
+.gw{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+#gwiazdka{flex:none;align-self:flex-start;width:44px;height:44px;margin:-6px 40px -6px auto;display:grid;place-items:center;color:var(--szary)}#gwiazdka[aria-pressed=true],.zl{color:#a87400}#gwiazdka[aria-pressed=true] .gw,.zl .gw{fill:#ffbe0b}#gwiazdka .gw{width:28px;height:28px}
+.zl{display:grid;flex:none}.zl .gw{width:20px;height:20px}#ful[aria-pressed=true] .gw{fill:#ffbe0b;stroke:#ffbe0b}
+@media(max-height:740px){#narz{gap:6px}#narz button{width:40px;height:40px}}

@@ -19,7 +19,7 @@ const usun = async k => { mem.delete(k); try { await op('readwrite', s => s.dele
 const wczytaj = async () => { try { const b = await baza; if (b) { const [k, v] = await Promise.all([op('readonly', s => s.getAllKeys()), op('readonly', s => s.getAll())]); k.forEach((x, i) => mem.set(x, v[i])); } } catch {} };
 
 // ---- stan ----
-let S, G, map, demo = null, rec = null, wid = 'mapa', wybrany = null, zazn = null, filtr = { r: 'plagne', d: '', q: '', otw: false, os: '' }, sledz = true, trojD = true;
+let S, G, map, demo = null, rec = null, wid = 'mapa', wybrany = null, zazn = null, filtr = { r: 'plagne', d: '', q: '', otw: false, ul: false, os: '' }, sledz = true, trojD = true;
 let ostatnia = null; // bieżąca analiza nagrania
 const wyn = new Map(); // analiza zapisanych dni
 const kluczeDni = () => [...mem.keys()].filter(k => k.startsWith('dzien-')).sort().reverse();
@@ -68,6 +68,7 @@ function budujMape() {
         { id: 'pola', type: 'fill', source: 'pola', paint: { 'fill-color': KOL, 'fill-opacity': .13 } },
         { id: 'cien', type: 'hillshade', source: 'cien', paint: { 'hillshade-exaggeration': .4, 'hillshade-shadow-color': '#5f7d9c', 'hillshade-highlight-color': '#ffffff', 'hillshade-accent-color': '#8fa6bb' } },
         { id: 'zrobione', type: 'line', source: 'trasy', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffb494', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 5, 15, 17], 'line-opacity': ['case', ['boolean', ['feature-state', 'ma'], false], 1, 0] } },
+        { id: 'ulub', type: 'line', source: 'trasy', layout: { 'line-cap': 'round', 'line-join': 'round', visibility: 'none' }, paint: { 'line-color': '#ffbe0b', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 5, 12, 9, 15, 20], 'line-opacity': 0 } },
         { id: 'wybor', type: 'line', source: 'wybor', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ff5312', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 9, 15, 22] } },
         { id: 'trasy', type: 'line', source: 'trasy', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': KOL, 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 1, 12, 2.2, 15, 7], 'line-opacity': ['match', ['get', 'd'], 'l', .6, 1] } },
         { id: 'lifty', type: 'line', source: 'lifty', paint: { 'line-color': '#3c444b', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, .8, 15, 2.4] } },
@@ -120,13 +121,24 @@ function rysujSlad(w, odI = 0) {
 let bylyMa = new Set();
 function rysujZaliczone() { const m = zaliczone(); for (const i of bylyMa) if (!m.has(i)) map.setFeatureState({ source: 'trasy', id: i }, { ma: false }); for (const i of m) map.setFeatureState({ source: 'trasy', id: i }, { ma: true }); bylyMa = m; rysujHaczyki(); }
 
+// ulubione: zapis po ośrodku, nazwie i kolorze, więc gwiazdka obejmuje wszystkie odcinki tej samej trasy
+const klucz = p => `${p.r}|${p.n}|${p.d}`, GW = '<svg class="gw" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.200l2.700 5.500 6.100.9-4.400 4.300 1 6L12 17l-5.400 2.900 1-6L3.200 9.600l6.100-.9z"/></svg>';
+let ulub = new Set(), bylyUl = [], zlote = false; try { ulub = new Set(JSON.parse(localStorage.getItem('sztruks-ulub')) || []); zlote = localStorage.getItem('sztruks-zlote') === '1'; } catch {}
+function rysujUlub() { for (const i of bylyUl) map.setFeatureState({ source: 'trasy', id: i }, { ul: false }); bylyUl = S.siec.pistes.filter(p => p.n && ulub.has(klucz(p))).map(p => p.id); for (const i of bylyUl) map.setFeatureState({ source: 'trasy', id: i }, { ul: true }); }
+function przelaczUlub(p) {
+  const k = klucz(p), jest = !ulub.has(k); jest ? ulub.add(k) : ulub.delete(k); rysujUlub();
+  try { localStorage.setItem('sztruks-ulub', JSON.stringify([...ulub])); } catch { return dymek('Nie udało się zapisać ulubionych', 'Pamięć przeglądarki jest pełna albo wyłączona'); }
+  dymek(jest ? 'Dodana do ulubionych' : 'Usunięta z ulubionych', jest && !zlote ? 'Gwiazdka po prawej podświetli ją na mapie' : '');
+}
+
 // dwa przełączniki mapy: „odkryj” lekko blednie przejechane trasy i stawia na nich szary ptaszek, „zakryj” zamienia zamknięte w blade prążki
 const pam = k => { try { return localStorage.getItem(k) === '1'; } catch { return false; } }, pamZ = (k, v) => { try { localStorage.setItem(k, v ? '1' : '0'); } catch {} };
 let odkryj = pam('sztruks-odkryj'), zakryj = pam('sztruks-zakryj');
 function rysujOdkryj() {
   const ma = ['boolean', ['feature-state', 'ma'], false], zam = ['boolean', ['feature-state', 'zam'], false], zwykla = ['match', ['get', 'd'], 'l', .6, 1], P = (w, k, v) => map.setPaintProperty(w, k, v);
   const przyp = (z, m, reszta) => zakryj || (odkryj && m != null) ? ['case', ...(zakryj ? [zam, z] : []), ...(odkryj && m != null ? [ma, m] : []), reszta] : reszta;
-  $('#bodkryj').setAttribute('aria-pressed', odkryj); $('#bzamk').setAttribute('aria-pressed', zakryj);
+  $('#bodkryj').setAttribute('aria-pressed', odkryj); $('#bzamk').setAttribute('aria-pressed', zakryj); $('#bulub').setAttribute('aria-pressed', zlote);
+  map.setLayoutProperty('ulub', 'visibility', zlote ? 'visible' : 'none'); P('ulub', 'line-opacity', ['case', ['boolean', ['feature-state', 'ul'], false], zakryj ? ['case', zam, .4, 1] : 1, 0]);
   P('trasy', 'line-opacity', przyp(0, .5, zwykla)); P('n-trasy', 'text-opacity', przyp(.35, .65, 1));
   P('zrobione', 'line-opacity', odkryj ? 0 : ['case', ...(zakryj ? [zam, 0] : []), ma, 1, 0]);
   P('lifty', 'line-opacity', przyp(0, null, 1)); P('slupy', 'line-opacity', przyp(0, null, 1)); P('n-lifty', 'text-opacity', przyp(.35, null, 1));
@@ -178,8 +190,9 @@ function panel() {
       $('#dodnia').onclick = () => { const w = wybrany; odznacz(); wybrany = w; widok('dni'); };
     } else if (zazn.t === 'trasa') {
       const p = zazn.p, spad = p.hi - p.lo, ma = zaliczone().has(p.id);
-      el.innerHTML = `<div class="teraz">${krTrasa(p)}<div><h2>${esc(nazwa(p))}</h2><p>${p.d === 'l' ? 'łącznik' : 'trasa ' + A.KOLORY[p.d]}, ${p.r === 'arcs' ? 'Les Arcs' : 'La Plagne'}${ma ? ', <span class="ptak">zaliczona</span>' : ''}</p>${opisSt(stTrasy(p))}</div></div>
+      el.innerHTML = `<div class="teraz">${krTrasa(p)}<div><h2>${esc(nazwa(p))}</h2><p>${p.d === 'l' ? 'łącznik' : 'trasa ' + A.KOLORY[p.d]}, ${p.r === 'arcs' ? 'Les Arcs' : 'La Plagne'}${ma ? ', <span class="ptak">zaliczona</span>' : ''}</p>${opisSt(stTrasy(p))}</div>${p.n ? `<button id="gwiazdka" aria-label="Ulubiona trasa" aria-pressed="${ulub.has(klucz(p))}">${GW}</button>` : ''}</div>
       <div class="licz"><div><b>${km(p.len)}<small> km</small></b>długość</div><div><b>${lb(spad)}<small> m</small></b>w dół</div><div><b>${p.len > 50 ? Math.round(100 * spad / p.len) : 0}<small>%</small></b>średnio</div><div><b>${lb(p.hi)}<small> m</small></b>start</div></div>`;
+      $('#gwiazdka') && ($('#gwiazdka').onclick = e => { przelaczUlub(p); e.currentTarget.setAttribute('aria-pressed', ulub.has(klucz(p))); });
     } else {
       const l = zazn.l, n = podsumy().reduce((s, d) => s + d.wyciagi.filter(w => w === l.g).length, 0);
       el.innerHTML = `<div class="teraz"><span class="kr w">${WYC}</span><div><h2>${esc(l.n || 'Wyciąg')}</h2><p>${l.k === 'krzesło' ? 'krzesełko' : l.k === 'kolej' ? 'kolej linowa' : l.k}${l.os > 1 && l.os < 250 ? `, ${l.os}-osobow${l.k === 'krzesło' ? 'e' : l.k === 'orczyk' ? 'y' : 'a'}` : ''}${n ? `, <span class="ptak">${n}× wjazd</span>` : ''}</p>${opisSt(stLiftu(l), 'y')}</div></div>
@@ -339,14 +352,16 @@ function wOsiag(el) {
 }
 function wTrasy(el) {
   const ma = zaliczone(), w = S.siec.pistes.filter(p => p.z && p.r === filtr.r);
-  el.innerHTML = `<h1>Trasy</h1><p class="pod" id="tile"></p><div class="filtr">${[['plagne', 'La Plagne'], ['arcs', 'Les Arcs']].map(([r, n]) => `<button data-r="${r}" aria-pressed="${filtr.r === r}">${n}</button>`).join('')}${swiezy() ? `<button id="fotw" aria-pressed="${filtr.otw}">Otwarte</button>` : ''}</div>
+  el.innerHTML = `<h1>Trasy</h1><p class="pod" id="tile"></p><div class="filtr">${[['plagne', 'La Plagne'], ['arcs', 'Les Arcs']].map(([r, n]) => `<button data-r="${r}" aria-pressed="${filtr.r === r}">${n}</button>`).join('')}${swiezy() ? `<button id="fotw" aria-pressed="${filtr.otw}">Otwarte</button>` : ''}<button id="ful" aria-label="Tylko ulubione" aria-pressed="${filtr.ul}">${GW}</button></div>
     <div class="filtr">${['z', 'n', 'c', 'k'].map(d => `<button data-d="${d}" aria-pressed="${filtr.d === d}"><i style="background:var(--${d});${d === 'k' ? 'box-shadow:0 0 0 1px #fff' : ''}"></i>${w.filter(p => p.d === d && ma.has(p.id)).length}/${w.filter(p => p.d === d).length}</button>`).join('')}</div>
     <input id="szukaj" type="search" placeholder="Szukaj trasy" aria-label="Szukaj trasy" value="${esc(filtr.q)}"><div class="lista" id="tl"></div>`;
   const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  const lista = () => { const l = w.filter(p => (!filtr.d || p.d === filtr.d) && (!filtr.otw || !swiezy() || 'oc'.includes(stTrasy(p) || '-')) && norm(p.n).includes(norm(filtr.q))).sort((a, b) => a.n.localeCompare(b.n, 'fr'));
+  const wUl = () => [...new Map(S.siec.pistes.filter(p => p.n && p.r === filtr.r && ulub.has(klucz(p))).sort((a, b) => !!a.z - !!b.z || a.len - b.len).map(p => [klucz(p), p])).values()];
+  const lista = () => { const l = (filtr.ul ? wUl() : w).filter(p => (!filtr.d || p.d === filtr.d) && (!filtr.otw || !swiezy() || 'oc'.includes(stTrasy(p) || '-')) && norm(p.n).includes(norm(filtr.q))).sort((a, b) => a.n.localeCompare(b.n, 'fr'));
     $('#tile').textContent = `Zaliczone ${w.filter(p => ma.has(p.id)).length} z ${w.length}. Trasa się liczy, gdy przejedziesz co najmniej 60% jej wysokości.${swiezy() ? ` Zamknięte: ${w.filter(p => stTrasy(p) === 'z').length} (stan z ${stanZ()}).` : ''}`;
-    $('#tl').innerHTML = l.map(p => `<button class="poz" data-t="${p.id}">${krTrasa(p)}<span><b>${esc(p.n)}</b><small>${km(p.len)} km, ${lb(p.hi - p.lo)} m w dół</small></span>${stTrasy(p) === 'z' ? `<span class="pr zamk">${ZAK}zamknięta</span>` : ''}${ma.has(p.id) ? '<span class="pr ptak">zaliczona</span>' : ''}</button>`).join('') || '<p class="pod">Nie ma takiej trasy.</p>'; $('#tl').querySelectorAll('[data-t]').forEach(b => b.onclick = () => pokazTrase(+b.dataset.t)); };
+    $('#tl').innerHTML = l.map(p => `<button class="poz" data-t="${p.id}">${krTrasa(p)}<span><b>${esc(p.n)}</b><small>${km(p.len)} km, ${lb(p.hi - p.lo)} m w dół</small></span>${ulub.has(klucz(p)) ? `<span class="zl" role="img" aria-label="ulubiona">${GW}</span>` : ''}${stTrasy(p) === 'z' ? `<span class="pr zamk">${ZAK}zamknięta</span>` : ''}${ma.has(p.id) ? '<span class="pr ptak">zaliczona</span>' : ''}</button>`).join('') || `<p class="pod">${filtr.ul && !wUl().length ? 'Nie masz tu jeszcze ulubionych. Wybierz trasę i dotknij gwiazdki obok jej nazwy.' : 'Nie ma takiej trasy.'}</p>`; $('#tl').querySelectorAll('[data-t]').forEach(b => b.onclick = () => pokazTrase(+b.dataset.t)); };
   $('#fotw') && ($('#fotw').onclick = () => { filtr.otw = !filtr.otw; $('#fotw').setAttribute('aria-pressed', filtr.otw); lista(); });
+  $('#ful').onclick = () => { filtr.ul = !filtr.ul; $('#ful').setAttribute('aria-pressed', filtr.ul); lista(); };
   lista(); $('#szukaj').oninput = e => { filtr.q = e.target.value; lista(); };
   el.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { filtr.r = b.dataset.r; wTrasy(el); }); el.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { filtr.d = filtr.d === b.dataset.d ? '' : b.dataset.d; wTrasy(el); });
 }
@@ -373,13 +388,17 @@ $('#bzamk').onclick = () => {
   zakryj = !zakryj; pamZ('sztruks-zakryj', zakryj); rysujOdkryj();
   if (!zakryj) dymek('Zamknięte trasy w pełnym kolorze'); else dymek('Zamknięte trasy przykryte', !swiezy() ? 'Nie mam jeszcze dzisiejszego stanu z ośrodków' : `Blade prążki, stan z ${stanZ()}`);
 };
+$('#bulub').onclick = () => {
+  zlote = !zlote; pamZ('sztruks-zlote', zlote); rysujOdkryj();
+  if (!zlote) dymek('Ulubione bez podświetlenia'); else dymek('Podświetlam ulubione trasy na złoto', ulub.size ? '' : 'Najpierw wybierz trasę i dotknij gwiazdki obok jej nazwy');
+};
 $('#bja').onclick = () => { sledz = true; if (rec || demo) naZywo(); };
 $('#b3d').onclick = e => { trojD = !trojD; e.target.textContent = trojD ? '2D' : '3D'; e.target.setAttribute('aria-pressed', trojD); map.setTerrain(trojD ? { source: 'teren', exaggeration: 1.25 } : null); map.easeTo({ pitch: trojD ? 55 : 0, bearing: trojD ? map.getBearing() : 0, duration: 700 }); };
 try {
   const J = async u => { const r = await fetch(u); if (!r.ok) throw Error(u + ' ' + r.status); return r.json(); };
   const [siec, wys] = await Promise.all([J('data/siec.json'), J('data/wysokosci.json'), wczytaj(), document.fonts.load('16px "Barlow Bold"', 'ąA'), document.fonts.load('700 16px Barlow', 'ąA'), document.fonts.load('500 16px Barlow', 'ąA')]);
   S = A.przygotuj(siec, wys); G = A.osiagniecia(S);
-  await budujMape(); rysujOdkryj(); rysujZaliczone(); panel(); caly(0); document.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
+  await budujMape(); rysujOdkryj(); rysujZaliczone(); rysujUlub(); panel(); caly(0); document.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
   const nag = mem.get('nagranie'); // apka padła albo odświeżyła się w trakcie dnia
   if (nag?.pts?.length) { if (A.dzien(Date.now()) === A.dzien(nag.pts[0][0]) && !PODGLAD) { rec = nag; przelicz(true); panel(); sluchaj(); ekran(); dymek('Nagrywam dalej', 'Wczytałem ślad z dzisiaj'); } else { await usun('nagranie'); if (nag.pts.length > 20) await dodaj(nag.pts, 'GPS'); } }
   Z.start(); pobierzStan(); if (!PODGLAD) instalacja(() => { if (wid === 'mapa' && !zazn && !rec && !demo) panel(); }, /[?&]test(?!-inst)/.test(location.search));
