@@ -171,7 +171,7 @@ header button:active{background:#fff2}
 .stage .chip{background:var(--paper);color:var(--ink);border-radius:6px;padding:1px 8px;display:inline-block}
 .stage .ladder{display:flex;flex-direction:column;gap:6px;align-items:center}.stage .ladder span{background:var(--paper);color:var(--ink);border-radius:7px;font-weight:800;font-size:21px;padding:5px 0;text-align:center}
 .stage .auc{background:#fbf4e2;color:var(--ink);border-radius:6px;padding:8px;width:min(100%,360px);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
-.stage .auc b{font:600 19px/1.1 Caveat,cursive;text-align:center;white-space:nowrap;overflow:hidden}
+.stage .auc>b{font:600 19px/1.1 Caveat,cursive;text-align:center;white-space:nowrap;overflow:hidden}
 .opts{display:grid;gap:8px;flex:none}.opts.bids{grid-template-columns:repeat(4,minmax(0,1fr))}
 .opts button{min-height:48px;border-radius:10px;background:#fff;box-shadow:0 1px 3px #0005;font-weight:800;padding:6px 10px;line-height:1.2;font-size:18px}
 .opts.bids button{font-size:21px}
@@ -203,3 +203,5 @@ header button:active{background:#fff2}
 /* Zainstalowana gra na iOS startuje z widokiem krótszym o pasek stanu. Dopiero wysokość 100vh rozciąga ją do dołu ekranu. */
 html,body{height:100dvh}
 @media(display-mode:standalone),(display-mode:fullscreen){html,body{height:100vh}}
+#news{text-align:center}#news .pic{display:block;width:84px;height:84px;margin:0 auto 10px;box-shadow:0 0 0 4px #1f6b57}#news ul{text-align:left;margin:10px auto;padding-left:22px;max-width:380px}#news li{margin:4px 0}
+.paper h3.adv{margin-top:26px;scroll-margin-top:12px}

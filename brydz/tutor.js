@@ -10,11 +10,13 @@ const Tutor = { create(d) {
   const pic = s => `<span class="pic"><svg viewBox="0 0 100 100">${Art.port[s]}</svg></span>`;
   const cardEl = (c, x, y, w, o = {}) => `<button class="card lt ${o.cls || ''}" ${o.tap ? `data-t="${c}"` : 'tabindex="-1"'} aria-label="${Art.label(rank(c))} ${Art.NAMES[suit(c)]}" style="--w:${w}px;left:${x}px;top:${y}px;z-index:${o.z || 1}">${Art.face(c, w < 66)}</button>`;
 
-  function list() {
+  const word = n => n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'krótkie lekcje' : 'krótkich lekcji';
+  function list(adv) {
     clearTimeout(timer); les = null; const now = L.find(l => !tut.done[l.id]);
-    open(`<h2>Samouczek</h2><p>${L.length} krótkich lekcji, od pierwszej lewy do całego rozdania. Możesz przerwać w każdej chwili i wrócić w to samo miejsce.</p>
-      <div class="lessons">${L.map((l, k) => `<button data-les="${k}" class="${tut.done[l.id] ? 'done' : ''}${l === now ? ' now' : ''}"><i>${tut.done[l.id] ? '✓' : k + 1}</i><span><b>${l.title}</b><small>${l.sub}${!tut.done[l.id] && tut.at[l.id] ? ', w trakcie' : ''}</small></span></button>`).join('')}</div>
+    open(`<h2>Samouczek</h2><p>${L.length} ${word(L.length)}, od pierwszej lewy do szlemika. Możesz przerwać w każdej chwili i wrócić w to samo miejsce.</p>
+      ${[0, 1].map(a => `<h3 class="${a ? 'adv' : ''}">${a ? 'Dla zaawansowanych' : 'Podstawy'}</h3>${a ? '<p>Dla osób, które znają podstawy. Kolejność jest dowolna.</p>' : ''}<div class="lessons">${L.map((l, k) => !!l.adv !== !!a ? '' : `<button data-les="${k}" class="${tut.done[l.id] ? 'done' : ''}${l === now ? ' now' : ''}"><i>${tut.done[l.id] ? '✓' : k + 1}</i><span><b>${l.title}</b><small>${l.sub}${!tut.done[l.id] && tut.at[l.id] ? ', w trakcie' : ''}</small></span></button>`).join('')}</div>`).join('')}
       <div class="btns"><button class="btn main" data-tu="menu">Wróć do menu</button></div>`);
+    if (adv) sheet.querySelector('.adv').scrollIntoView();
   }
   function start(k, at) { les = L[k]; i = Math.min(at ?? (tut.done[les.id] ? 0 : tut.at[les.id] || 0), les.steps.length - 1); step(); }
   function step() {
@@ -89,7 +91,7 @@ const Tutor = { create(d) {
     const line = (s, y) => { const h = P.h[s], st = Math.min(cw + 6, (w - 90 - cw) / Math.max(1, h.length - 1)), x0 = cx - (cw + st * (h.length - 1)) / 2; return rows(h, 0, w, cw, 1, false).list.map((k, n) => cardEl(k.c, x0 + n * st, y, cw, { z: n + 1, tap: t === s && legal.includes(k.c), cls: t === s && mine && !legal.includes(k.c) ? 'err' : '' })).join(''); };
     let x = line(0, 0) + line(2, HH - ch) + P.trick.map((p, n) => cardEl(p.card, cx - tw / 2 + at[p.seat][0], cy - th / 2 + at[p.seat][1], tw, { z: 20 + n })).join('');
     x += `<span class="tag" style="left:32px;top:${cy - th * .62}px">${nm(3)}</span><span class="tag" style="left:${w - 32}px;top:${cy - th * .62}px">${nm(1)}</span>`;
-    const cap = P.over ? `Lewy: ${P.won[0]} z ${S.s.goal}` : `${mine ? t === 0 ? 'Grasz z góry, ręką partnera' : 'Grasz z dołu, swoją ręką' : 'Chwila…'}. Lewy: ${P.won[0]} z ${S.s.goal}`;
+    const cap = P.over ? `Lewy: ${P.won[0]} z ${S.s.goal}` : `${mine ? t === 0 ? 'Grasz z góry, ręką partnera' : 'Grasz z dołu, swoją ręką' : 'Chwila'}. Lewy: ${P.won[0]} z ${S.s.goal}`;
     return `<div class="cap">${S.s.tr === 4 ? 'Bez atu' : `Atu <span class="chip lt">${Art.ic(S.s.tr)}</span>`}. ${cap}</div><div class="lay" style="width:${w}px;height:${HH}px">${x}</div>`;
   }
 

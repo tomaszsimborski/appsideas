@@ -619,7 +619,7 @@
       <button class="btn${can ? '' : ' main'}" data-m="chicago">Czterorozdaniówka<small>Cztery rozdania i koniec, około 20 minut</small></button>
       <button class="btn" data-m="robber">Robber<small>Do dwóch wygranych partii, zapis pod kreską</small></button>
       <button class="btn" data-m="free">Bez końca<small>Rozdanie za rozdaniem, do treningu</small></button>
-      <button class="btn learn" data-a="tutor">Samouczek<small>${n ? n < L.length ? `Brydż od podstaw, za Tobą ${n} z ${L.length} lekcji` : 'Wszystkie lekcje za Tobą. Możesz je powtórzyć' : `Brydż od podstaw, ${L.length} krótkich lekcji z ćwiczeniami`}</small></button></div>
+      <button class="btn learn" data-a="tutor">Samouczek<small>${n ? n < L.length ? `Podstawy i lekcje dla zaawansowanych, za Tobą ${n} z ${L.length}` : 'Wszystkie lekcje za Tobą. Możesz je powtórzyć' : 'Brydż od podstaw i lekcje dla zaawansowanych'}</small></button></div>
       ${install.needed() ? '<button class="btn inst" data-a="install">Dodaj grę do ekranu telefonu</button>' : ''}
       ${btns(['help', 'Zasady i system'], ['settings', 'Ustawienia'])}<div class="ver" id="ver"></div></div>`;
     menu.classList.add('open'); menu.scrollTop = 0; drawVer();
@@ -633,6 +633,8 @@
     if (a === 'next') nextDeal();
     if (a === 'tutor') tutor.list();
     if (a === 'install') install.show();
+    if (a === 'newsGo') tutor.list(true);
+    if (a === 'newsNo') { sheet.classList.remove('open'); install.auto(); }
     if (a === 'lesson') { endLesson(); showMenu(); tutor.afterDeal(); }
     if (a === 'new') { sheet.classList.remove('open'); showMenu(); }
     if (a === 'again') { const g = G; nextDeal({ vul: g.vul, dealer: g.dealer }); }
@@ -654,6 +656,14 @@
     }).catch(() => {});
     navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had) return; if (menu.classList.contains('open') && !sheet.classList.contains('open')) location.reload(); else pendingReload = true; });
   }
-  showMenu(); install.auto();
+  // Powitanie z nowością: raz na urządzeniu, potem dopiero instrukcja instalacji.
+  const NEWS = '2027-01-lekcje', newCount = L.filter(l => l.adv).length;
+  function welcome() {
+    set.news = NEWS; save();
+    openSheet(`<div id="news"><span class="pic"><svg viewBox="0 0 100 100">${Art.port[0]}</svg></span><h2>Witaj przy stole!</h2><p>W Samouczku są nowe lekcje dla zaawansowanych. Jest ich ${newCount}, a w nich:</p>
+      <ul><li>Stayman, teksasy i silny trefl</li><li>droga do szlemika i pytanie o asy</li><li>przepuszczanie, impasy, wpustka i przymus</li><li>obrona z liczeniem kart</li><li>dwa całe rozdania z trenerem</li></ul>
+      <p>Jeśli dopiero zaczynasz, podstawy czekają w tym samym miejscu.</p>${btns(['newsGo', 'Zobacz nowe lekcje', 1], ['newsNo', 'Przejdź do gry'])}</div>`);
+  }
+  showMenu(); if (set.news !== NEWS) welcome(); else install.auto();
   self.__brydz = { tutor, get G() { return G; }, get M() { return M; }, set, call, put, ui: () => ui, draw, load: (m, g) => { stop(); M = m; G = g; ui = fresh(); closeSheets(); drawAll(); run(); } };
 }
