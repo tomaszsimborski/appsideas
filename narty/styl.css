@@ -22,7 +22,7 @@ b,h1,h2,h3{font-weight:700}h1,h2,h3,p{margin:0}
 #narz{position:absolute;right:12px;top:calc(12px + var(--gora));display:grid;gap:8px;z-index:5}
 #narz button{width:46px;height:46px;border-radius:50%;background:var(--snieg);box-shadow:0 1px 6px #16181b40;font-weight:700;display:grid;place-items:center}
 #narz svg{width:22px}
-:is(#bodkryj,#bzamk,#bulub)[aria-pressed=true]{background:var(--tyczka)}#bodkryj svg{stroke-width:3}
+:is(#bodkryj,#bzamk,#bulub,#bmgla)[aria-pressed=true]{background:var(--tyczka)}#bodkryj svg{stroke-width:3}
 svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
 #demo{position:absolute;left:12px;top:calc(12px + var(--gora));z-index:12;display:flex;gap:4px;align-items:center;background:var(--tyczka);color:#16181b;border-radius:23px;padding-left:16px;font-weight:700;height:46px}
 #demo button{height:46px;padding:0 16px;text-decoration:underline;text-underline-offset:3px}
@@ -127,7 +127,7 @@ body.demo #widok{padding-top:calc(74px + var(--gora))}
 .gw{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
 #gwiazdka{flex:none;align-self:flex-start;width:44px;height:44px;margin:-6px 40px -6px auto;display:grid;place-items:center;color:var(--szary)}#gwiazdka[aria-pressed=true],.zl{color:#a87400}#gwiazdka[aria-pressed=true] .gw,.zl .gw{fill:#ffbe0b}#gwiazdka .gw{width:28px;height:28px}
 .zl{display:grid;flex:none}.zl .gw{width:20px;height:20px}#ful[aria-pressed=true] .gw{fill:#ffbe0b;stroke:#ffbe0b}
-@media(max-height:740px){#narz{gap:6px}#narz button{width:40px;height:40px}}
+@media(max-height:900px){#narz{gap:5px}#narz button{width:42px;height:42px}}@media(max-height:740px){#narz{top:calc(8px + var(--gora));gap:3px}#narz button{width:38px;height:38px}}
 .taby{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin:14px 0 16px;border-radius:26px;background:var(--cien)}.taby button{min-height:44px;border-radius:22px;color:var(--szary)}.taby [aria-selected=true]{background:var(--snieg);color:var(--tusz);font-weight:700;box-shadow:0 1px 4px #16181b30}
 .taby:first-child{margin-top:0}
 .pdz h2::first-letter{text-transform:uppercase}.psn{color:var(--n);font-weight:700;margin-bottom:4px}

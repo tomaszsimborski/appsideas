@@ -3,6 +3,7 @@ import * as A from './analiza.js';
 import { ekipa } from './znajomi.js';
 import { nawigacja } from './nawigacja.js';
 import { pogoda } from './pogoda.js';
+import { mgla, MGLA_ZRODLA, MGLA_WARSTWY } from './mgla.js';
 import { instalacja, pokazInstalacje, doInstalacji, ZNAK } from './instalacja.js';
 const $ = s => document.querySelector(s), esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const lb = (n, m = 0) => Number(n).toLocaleString('pl-PL', { minimumFractionDigits: m, maximumFractionDigits: m });
@@ -60,7 +61,7 @@ function budujMape() {
         lifty: { type: 'geojson', data: fc(siec.lifts.map((l, i) => ({ ...linia(l.c, { i, n: l.n, k: l.k }), id: i }))) },
         stacje: { type: 'geojson', data: fc(siec.lifts.filter(l => l.k !== 'taśma').flatMap(l => [punkt(l.c[0], {}), punkt(l.c.at(-1), {})])) },
         miejsca: { type: 'geojson', data: fc([...siec.places.map(m => punkt(m.c, { n: m.n, t: 'm' })), ...siec.peaks.map(m => punkt(m.c, { n: `${m.n}\n${m.a} m`, t: 's' }))]) },
-        slad: { type: 'geojson', data: fc([]) }, wybor: { type: 'geojson', data: fc([]) }, stan: { type: 'geojson', data: fc([]) }, droga: { type: 'geojson', data: fc([]) }, zamkn: { type: 'geojson', data: fc([]) }, haczyki: { type: 'geojson', data: fc([]) }, ja: { type: 'geojson', data: fc([]) },
+        ...MGLA_ZRODLA(), slad: { type: 'geojson', data: fc([]) }, wybor: { type: 'geojson', data: fc([]) }, stan: { type: 'geojson', data: fc([]) }, droga: { type: 'geojson', data: fc([]) }, zamkn: { type: 'geojson', data: fc([]) }, haczyki: { type: 'geojson', data: fc([]) }, ja: { type: 'geojson', data: fc([]) },
       },
       terrain: { source: 'teren', exaggeration: 1.25 },
       layers: [
@@ -83,6 +84,8 @@ function budujMape() {
         { id: 'szczyty', type: 'symbol', source: 'miejsca', minzoom: 11, filter: ['==', ['get', 't'], 's'], layout: { 'text-field': ['get', 'n'], 'text-font': F, 'text-size': 13, 'text-line-height': 1.1 }, paint: { 'text-color': '#40566b', ...halo } },
         { id: 'wioski', type: 'symbol', source: 'miejsca', filter: ['==', ['get', 't'], 'm'], layout: { 'text-field': ['get', 'n'], 'text-font': F, 'text-size': ['interpolate', ['linear'], ['zoom'], 10, 13, 14, 18], 'text-padding': 4 }, paint: { 'text-color': '#16181b', ...halo } },
         { id: 'haczyki', type: 'symbol', source: 'haczyki', minzoom: 11.5, layout: { visibility: 'none', 'icon-image': 'haczyk', 'icon-size': ['interpolate', ['linear'], ['zoom'], 11.5, .6, 14, 1], 'icon-padding': 0 } },
+        ...MGLA_WARSTWY,
+        { id: 'wyborm', type: 'line', source: 'wybor', layout: { 'line-cap': 'round', 'line-join': 'round', visibility: 'none' }, paint: { 'line-color': '#ff5312', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 3, 15, 7] } },
         { id: 'droga0', type: 'line', source: 'droga', filter: ['==', ['geometry-type'], 'LineString'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#fff', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 7, 15, 14] } },
         { id: 'droga', type: 'line', source: 'droga', filter: ['all', ['==', ['geometry-type'], 'LineString'], ['!=', ['get', 't'], 'x']], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#d6147f', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 4, 15, 8] } },
         { id: 'drogap', type: 'line', source: 'droga', filter: ['==', ['get', 't'], 'x'], paint: { 'line-color': '#d6147f', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 3, 15, 5], 'line-dasharray': [1, 1] } },
@@ -96,7 +99,7 @@ function budujMape() {
   map.addControl(new ml.AttributionControl({ compact: true, customAttribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, Overture Maps · wysokości: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Terrain Tiles</a>' }), 'top-left');
   map.on('dragstart', () => { sledz = false; });
   map.on('click', e => {
-    if (!map.getLayer('trasy')) return; const ll = [e.lngLat.lng, e.lngLat.lat]; if (NW.klik(ll)) return;
+    if (!map.getLayer('trasy')) return; const ll = [e.lngLat.lng, e.lngLat.lat]; if (NW.klik(ll)) return; if (mglaJest && MG && !MG.jasno(...ll)) { if (zazn) odznacz(); else pokazPunkt(ll); return; }
     const r = 14, b = [[e.point.x - r, e.point.y - r], [e.point.x + r, e.point.y + r]], f = map.queryRenderedFeatures(b, { layers: ['trasy', 'lifty'] }), z = map.queryRenderedFeatures(e.point, { layers: ['stan'] })[0]?.properties;
     if (z) return z.id != null ? pokazTrase(z.id, false, ll) : pokazLift(z.i, false);
     const t = f.find(x => x.layer.id === 'trasy' && x.properties.n) || f[0];
@@ -120,7 +123,7 @@ function rysujSlad(w, odI = 0) {
   ustaw('slad', w.el.filter((_, i) => i >= odI).map(e => linia(w.P.slice(e.i0, e.i1 + 1).map(p => [p.lon, p.lat]), { t: e.typ === 'zjazd' ? 'z' : 'w' })).filter(l => l.geometry.coordinates.length > 1));
 }
 let bylyMa = new Set();
-function rysujZaliczone() { const m = zaliczone(); for (const i of bylyMa) if (!m.has(i)) map.setFeatureState({ source: 'trasy', id: i }, { ma: false }); for (const i of m) map.setFeatureState({ source: 'trasy', id: i }, { ma: true }); bylyMa = m; rysujHaczyki(); }
+function rysujZaliczone() { const m = zaliczone(); for (const i of bylyMa) if (!m.has(i)) map.setFeatureState({ source: 'trasy', id: i }, { ma: false }); for (const i of m) map.setFeatureState({ source: 'trasy', id: i }, { ma: true }); bylyMa = m; rysujHaczyki(); rysujMgle(); }
 
 // ulubione: zapis po ośrodku, nazwie i kolorze, więc gwiazdka obejmuje wszystkie odcinki tej samej trasy
 const klucz = p => `${p.r}|${p.n}|${p.d}`, GW = '<svg class="gw" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.200l2.700 5.500 6.100.9-4.400 4.300 1 6L12 17l-5.400 2.900 1-6L3.200 9.600l6.100-.9z"/></svg>';
@@ -130,6 +133,17 @@ function przelaczUlub(p) {
   const k = klucz(p), jest = !ulub.has(k); jest ? ulub.add(k) : ulub.delete(k); rysujUlub();
   try { localStorage.setItem('sztruks-ulub', JSON.stringify([...ulub])); } catch { return dymek('Nie udało się zapisać ulubionych', 'Pamięć przeglądarki jest pełna albo wyłączona'); }
   dymek(jest ? 'Dodana do ulubionych' : 'Usunięta z ulubionych', jest && !zlote ? 'Gwiazdka po prawej podświetli ją na mapie' : '');
+}
+
+// mgła nad mapą: odsłaniają ją ślady zapisanych dni i trwającej jazdy, a w dniu pokazowym tylko ten dzień
+let mglaJest = false, MG = null; try { mglaJest = localStorage.getItem('sztruks-mgla') === '1'; } catch {}
+function rysujMgle() {
+  $('#bmgla').setAttribute('aria-pressed', mglaJest); document.body.classList.toggle('mgla', mglaJest); for (const w of ['mgla', 'mglapoza', 'wyborm']) map.setLayoutProperty(w, 'visibility', mglaJest ? 'visible' : 'none');
+  map.moveLayer('stan', mglaJest ? 'mglapoza' : 'ja0');
+  map.moveLayer('wioski', mglaJest ? 'wyborm' : 'haczyki'); map.setPaintProperty('wioski', 'text-color', mglaJest ? '#a9c0d2' : '#16181b'); map.setPaintProperty('wioski', 'text-halo-color', mglaJest ? '#0b141d' : '#fff'); // nazwy miejscowości zostają nad mgłą dla orientacji
+  if (!mglaJest) return;
+  const d = demo ? [] : kluczeDni().map(k => [k, mem.get(k).pts]), z = (demo || rec)?.pts; if (z?.length) d.push([demo ? 'pokaz' : 'teraz', z]);
+  (MG ??= mgla(map, S.siec)).rysuj(d.map(x => x[1]), d.map(([k, p]) => `${k}:${p.length}:${p[0]?.[0]}:${p.at(-1)?.[0]}`).join());
 }
 
 // dwa przełączniki mapy: „odkryj” lekko blednie przejechane trasy i stawia na nich szary ptaszek, „zakryj” zamienia zamknięte w blade prążki
@@ -399,6 +413,10 @@ $('#bzamk').onclick = () => {
 $('#bulub').onclick = () => {
   zlote = !zlote; pamZ('sztruks-zlote', zlote); rysujOdkryj();
   if (!zlote) dymek('Ulubione bez podświetlenia'); else dymek('Podświetlam ulubione trasy na złoto', ulub.size ? '' : 'Najpierw wybierz trasę i dotknij gwiazdki obok jej nazwy');
+};
+$('#bmgla').onclick = () => {
+  mglaJest = !mglaJest; pamZ('sztruks-mgla', mglaJest); rysujMgle(); if (!mglaJest) return dymek('Cała mapa odsłonięta');
+  const p = MG.procent(); dymek('Odkrywanie mapy', p ? `Odsłonięte ${p < 1 ? 'poniżej 1' : Math.round(p)}% długości tras` : 'Mapa odsłoni się tam, gdzie pojeździsz z włączonym „Zacznij dzień”');
 };
 $('#bja').onclick = () => { sledz = true; if (rec || demo) naZywo(); };
 $('#b3d').onclick = e => { trojD = !trojD; e.target.textContent = trojD ? '2D' : '3D'; e.target.setAttribute('aria-pressed', trojD); map.setTerrain(trojD ? { source: 'teren', exaggeration: 1.25 } : null); map.easeTo({ pitch: trojD ? 55 : 0, bearing: trojD ? map.getBearing() : 0, duration: 700 }); };
