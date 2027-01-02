@@ -11,7 +11,7 @@
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="preload" href="fonts/dela-gothic-one-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=2">
   <script>
     // Animacja tylko tam, gdzie ruch jest mile widziany. Bez skryptu strona jest od razu menu.
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.className = 'intro';
@@ -25,6 +25,17 @@
   <button class="skip" type="button">Pomiń</button>
 
   <main>
+    <section class="band lead" aria-labelledby="glowny">
+      <h2 id="glowny">Główny projekt</h2>
+      <a class="tile wide" href="https://www.sekcja29.pl/" target="_blank" rel="noopener">
+        <span class="pic"><img src="img/sekcja29.webp" alt="" width="1280" height="800"></span>
+        <div class="txt">
+          <h3>Sekcja 29</h3>
+          <p>Kalendarz wydarzeń enduro i MTB: wspólne jazdy, szkolenia i zawody w jednym miejscu</p>
+        </div>
+      </a>
+    </section>
+
     <section class="games" aria-labelledby="gry">
       <h2 id="gry">Gry</h2>
       <div class="grid">
@@ -74,7 +85,7 @@
       </div>
     </section>
 
-    <section class="apps" aria-labelledby="aplikacje">
+    <section class="band apps" aria-labelledby="aplikacje">
       <h2 id="aplikacje">Publiczne aplikacje</h2>
       <a class="tile wide" href="../narty/" target="_blank" rel="noopener">
         <span class="pic"><img src="img/sztruks.webp" alt="" width="1280" height="800"></span>
@@ -100,6 +111,6 @@
     </div>
   </dialog>
 
-  <script src="app.js"></script>
+  <script src="app.js?v=2"></script>
 </body>
 </html>

@@ -43,7 +43,7 @@ h1 { font-size: clamp(2.5rem, 13.2vw, 6rem); }
 .intro .skip { display: block; position: fixed; z-index: 2; right: calc(var(--side) - 12px); bottom: max(12px, env(safe-area-inset-bottom)); min-height: 44px; padding: 0 12px; background: none; border: 0; text-decoration: underline; text-underline-offset: .2em; }
 
 /* ---------- Menu ---------- */
-.games, .apps > *, footer { max-width: 1480px; margin-inline: auto; padding-inline: var(--side); }
+.games, .band > *, footer { max-width: 1480px; margin-inline: auto; padding-inline: var(--side); }
 h2 { font-size: clamp(1.5rem, 3vw, 2.1rem); }
 .games { padding-block: clamp(36px, 5vw, 64px) clamp(48px, 7vw, 88px); }
 .grid { display: grid; gap: calc(var(--gap) * 1.25) var(--gap); margin-top: 18px; }
@@ -52,23 +52,32 @@ h2 { font-size: clamp(1.5rem, 3vw, 2.1rem); }
 .pic img { display: block; width: 100%; height: 100%; object-fit: cover; transition: scale .5s cubic-bezier(.2, .8, .2, 1); }
 .tile h3, .tile h4 { font-size: clamp(1.35rem, 2.2vw, 1.75rem); margin-top: 14px; }
 .tile p { margin-top: 2px; }
-.tile:active .pic { scale: .985; }
+.tile:active { scale: .985; }
 .series { display: grid; gap: var(--gap); background: var(--sun-light); border-radius: 32px; padding: clamp(18px, 2.6vw, 36px); margin-inline: calc(var(--side) * -.5); }
 .series-head h3 { font-size: clamp(1.5rem, 3.4vw, 2.5rem); }
 .series-head p { margin-top: 4px; }
 
-.apps { background: var(--ink); color: #fff; padding-block: clamp(40px, 6vw, 76px); }
-.apps h2 { color: var(--sun); }
-.apps .tile { margin-top: 20px; }
+/* Gry to karty: gruba ramka, obrazek na górze, tytuł na bieli. */
+.games .tile { background: #fff; border: 3px solid var(--ink); overflow: hidden; }
+.games .pic { border-radius: 0; border-bottom: 3px solid var(--ink); }
+.games .tile :is(h3, h4, p) { padding-inline: clamp(14px, 1.6vw, 20px); }
+.games .tile p { padding-bottom: 16px; }
+
+.band { color: #fff; padding-block: clamp(40px, 6vw, 76px); }
+.band h2 { color: var(--sun); }
+.band .tile { margin-top: 20px; }
+.lead { background: #0f3d2e; margin-top: clamp(28px, 4vw, 48px); padding-block: clamp(28px, 4vw, 52px); }
+.lead .pic { border: 3px solid var(--sun); }
+.apps { background: var(--ink); }
 .txt { display: block; }
 
 footer { display: flex; flex-wrap: wrap; gap: 4px 28px; padding-block: 20px max(24px, env(safe-area-inset-bottom)); }
 footer button { background: none; border: 0; padding: 0; min-height: 44px; text-decoration: underline; text-underline-offset: .22em; }
 
 :focus-visible { outline: 4px solid var(--ink); outline-offset: 5px; }
-.apps :focus-visible { outline-color: var(--sun); }
-.apps .tile:focus-visible { outline: 0; }
-.apps .tile:focus-visible .pic { outline: 4px solid var(--sun); outline-offset: 5px; }
+.band :focus-visible { outline-color: var(--sun); }
+.band .tile:focus-visible { outline: 0; }
+.band .tile:focus-visible .pic { outline: 4px solid var(--sun); outline-offset: 5px; }
 
 @media (hover: hover) {
   .tile:hover .pic img { scale: 1.05; }
@@ -82,7 +91,7 @@ footer button { background: none; border: 0; padding: 0; min-height: 44px; text-
   .series-head { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; }
   .wide { display: grid; grid-template-columns: 1.35fr 1fr; gap: clamp(24px, 4vw, 56px); align-items: center; }
   .wide h3 { font-size: clamp(2rem, 4.6vw, 3.6rem); margin: 0; }
-  .wide p { font-size: 1.2rem; margin-top: 8px; max-width: 26ch; }
+  .wide p { font-size: 1.2rem; margin-top: 8px; max-width: 30ch; }
 }
 @media (min-width: 640px) and (max-width: 860px) { .third h3 { font-size: 1.15rem; } }
 

@@ -145,7 +145,7 @@
       el.animate([{ opacity: 0, transform: 'translateY(70px)' }, { opacity: 1, transform: 'none' }],
         { duration: 620, delay: base + Math.min(i, 8) * 65, easing: 'cubic-bezier(.16,.9,.3,1)', fill: 'backwards' });
     });
-    document.querySelectorAll('.series, .apps, footer').forEach((el) => {
+    document.querySelectorAll('.series, .band, footer').forEach((el) => {
       el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, delay: base, fill: 'backwards' });
     });
   }
