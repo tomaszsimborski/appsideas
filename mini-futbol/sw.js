@@ -1,6 +1,6 @@
 // Lista plików i wersja trafiają tu przy budowaniu (vite.config.ts).
-const FILES = [["assets/index-BZ9Mn59U.js","21c81c8b53"],["assets/index-BhlxWORw.css","0508ecf98d"],["assets/sofia-sans-extra-condensed-latin-600-normal-fbSr5iCi.woff2","84bf0c1e0b"],["assets/sofia-sans-extra-condensed-latin-900-italic-DZbmmbSp.woff2","056bdd3a77"],["assets/sofia-sans-extra-condensed-latin-900-normal-DiBGm9T8.woff2","d6747aeeaa"],["assets/sofia-sans-extra-condensed-latin-ext-600-normal-DGyrE6i2.woff2","c63750a0bf"],["assets/sofia-sans-extra-condensed-latin-ext-900-italic-48B747lt.woff2","acaa0eaebc"],["assets/sofia-sans-extra-condensed-latin-ext-900-normal-DYx2Y79C.woff2","ff8e39d5c1"],["icon-180.png","5e569fbed2"],["icon-192.png","99dc1b8ba6"],["icon-512.png","9405589021"],["index.html","58e594d7f6"],["manifest.webmanifest","dcf28e741e"]]
-const CACHE = 'mini-futbol-7f294bfebb'
+const FILES = [["assets/index-BhlxWORw.css","0508ecf98d"],["assets/index-CDZWh91N.js","fc386bc823"],["assets/sofia-sans-extra-condensed-latin-600-normal-fbSr5iCi.woff2","84bf0c1e0b"],["assets/sofia-sans-extra-condensed-latin-900-italic-DZbmmbSp.woff2","056bdd3a77"],["assets/sofia-sans-extra-condensed-latin-900-normal-DiBGm9T8.woff2","d6747aeeaa"],["assets/sofia-sans-extra-condensed-latin-ext-600-normal-DGyrE6i2.woff2","c63750a0bf"],["assets/sofia-sans-extra-condensed-latin-ext-900-italic-48B747lt.woff2","acaa0eaebc"],["assets/sofia-sans-extra-condensed-latin-ext-900-normal-DYx2Y79C.woff2","ff8e39d5c1"],["icon-180.png","5e569fbed2"],["icon-192.png","99dc1b8ba6"],["icon-512.png","9405589021"],["index.html","f4744963f0"],["manifest.webmanifest","dcf28e741e"]]
+const CACHE = 'mini-futbol-5595012a17'
 let saved = 0
 
 const tell = async () => {
