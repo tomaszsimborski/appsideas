@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Studio Kreatywne</title>
+  <meta name="description" content="Co chcesz, ToMasz: gry i aplikacje Tomka w jednym miejscu.">
+  <meta name="theme-color" content="#ffc61a">
+  <meta name="apple-mobile-web-app-title" content="Studio">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="preload" href="fonts/dela-gothic-one-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script>
+    // Animacja tylko tam, gdzie ruch jest mile widziany. Bez skryptu strona jest od razu menu.
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.className = 'intro';
+  </script>
+</head>
+<body>
+  <header>
+    <h1 data-letters>Studio Kreatywne</h1>
+    <p class="motto" data-letters>Co chcesz ToMasz</p>
+  </header>
+  <button class="skip" type="button">Pomiń</button>
+
+  <main>
+    <section class="games" aria-labelledby="gry">
+      <h2 id="gry">Gry</h2>
+      <div class="grid">
+        <a class="tile half" href="../armatki/" target="_blank" rel="noopener">
+          <span class="pic"><img src="img/armatki.webp" alt="" width="1280" height="800"></span>
+          <h3>Armatki</h3>
+          <p>Pojedynek dla dwojga albo z botem</p>
+        </a>
+        <a class="tile half" href="../mini-futbol/" target="_blank" rel="noopener">
+          <span class="pic"><img src="img/mini-futbol.webp" alt="" width="1280" height="800"></span>
+          <h3>Mini Futbol</h3>
+          <p>Mecz na pady, także na dwóch iPadach</p>
+        </a>
+
+        <section class="series" aria-labelledby="gorskie">
+          <div class="series-head">
+            <h3 id="gorskie">Górskie przygody</h3>
+            <p>Seria dwóch gier, które przechodzi się razem</p>
+          </div>
+          <a class="tile" href="../landmannalaugar/" target="_blank" rel="noopener">
+            <span class="pic"><img src="img/islandia.webp" alt="" width="1280" height="800"></span>
+            <h4>Islandia</h4>
+            <p>Cztery dni szlakiem z Landmannalaugar</p>
+          </a>
+          <a class="tile" href="../zugspitze/" target="_blank" rel="noopener">
+            <span class="pic"><img src="img/zugspitze.webp" alt="" width="1280" height="800"></span>
+            <h4>Zugspitze</h4>
+            <p>2962 metry pod górę, aż do złotego krzyża</p>
+          </a>
+        </section>
+
+        <a class="tile third" href="../brydz/" target="_blank" rel="noopener">
+          <span class="pic"><img src="img/brydz.webp" alt="" width="1280" height="800"></span>
+          <h3>Brydż</h3>
+          <p>Przy stole z Haliną, Krysią i Zbyszkiem</p>
+        </a>
+        <a class="tile third" href="../royal-chess/" target="_blank" rel="noopener">
+          <span class="pic"><img src="img/royal-chess.webp" alt="" width="1280" height="800"></span>
+          <h3>Royal Chess</h3>
+          <p>Szachy 3D z komputerem lub we dwoje</p>
+        </a>
+        <a class="tile third" href="../hero-life/" target="_blank" rel="noopener">
+          <span class="pic"><img src="img/licznik.webp" alt="" width="1280" height="800"></span>
+          <h3>Licznik punktów</h3>
+          <p>Zdrowie obojga graczy w Hero Realms</p>
+        </a>
+      </div>
+    </section>
+
+    <section class="apps" aria-labelledby="aplikacje">
+      <h2 id="aplikacje">Publiczne aplikacje</h2>
+      <a class="tile wide" href="../narty/" target="_blank" rel="noopener">
+        <span class="pic"><img src="img/sztruks.webp" alt="" width="1280" height="800"></span>
+        <div class="txt">
+          <h3>Sztruks</h3>
+          <p>Mapa La Plagne i Les Arcs, która zapisuje przejechane trasy</p>
+        </div>
+      </a>
+    </section>
+  </main>
+
+  <footer>
+    <button type="button" id="replay">Zrzuć literki jeszcze raz</button>
+    <button type="button" id="install">Zapisz studio na ekranie</button>
+  </footer>
+
+  <dialog id="how" aria-labelledby="how-title">
+    <h2 id="how-title">Studio na ekranie</h2>
+    <ol></ol>
+    <div class="row">
+      <button type="button" id="install-now" hidden>Zainstaluj teraz</button>
+      <form method="dialog"><button>Zamknij</button></form>
+    </div>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>
